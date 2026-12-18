@@ -1,0 +1,9 @@
+{
+  "entity": {
+    "sensor": {
+      "last_request": {
+        "default": "mdi:calendar-sync"
+      }
+    }
+  }
+}

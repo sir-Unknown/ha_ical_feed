@@ -7,22 +7,28 @@ import hashlib
 import logging
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from datetime import date, datetime, time, timedelta, tzinfo
+from datetime import UTC, date, datetime, time, timedelta, tzinfo
 
 from dateutil.rrule import rrulestr
-from homeassistant.components.calendar import CalendarEvent
+from homeassistant.components.calendar import CalendarEvent, CalendarEventStatus
 from homeassistant.components.calendar.const import (
     DATA_COMPONENT as CALENDAR_DATA_COMPONENT,
 )
+from homeassistant.components.calendar.const import DOMAIN as CALENDAR_DOMAIN
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
+from homeassistant.util.color import COLORS, rgb_hex_to_rgb_list
 
 from .const import (
     CONF_CALENDARS,
+    CONF_EVENT_TYPES,
     CONF_FUTURE_DAYS,
     CONF_PAST_DAYS,
     CONF_PRIVATE,
     CONF_SHOW_CALENDAR,
+    CONF_SKIP_TENTATIVE,
+    EventTypes,
 )
 from .models import ICalFeedConfigEntry
 
@@ -32,6 +38,8 @@ _LOGGER = logging.getLogger(__name__)
 REFRESH_INTERVAL = "PT15M"
 # RFC 5545 section 3.1: lines longer than 75 octets must be folded.
 _MAX_LINE_OCTETS = 75
+# RFC 7986 COLOR takes a CSS color name; HA adds one of its own.
+_CSS_COLORS = {name: rgb for name, rgb in COLORS.items() if name != "homeassistant"}
 
 
 @dataclass(slots=True)
@@ -45,10 +53,15 @@ class _Event:
     description: str | None
     location: str | None
     status: str | None
+    color: str | None = None
     rrule: str | None = None
     exdates: list[date | datetime] = field(default_factory=list)
     # The calendar and UID of the series an occurrence belongs to.
     series: tuple[str, str] | None = None
+    # The original start of an occurrence, as the calendar reports it.
+    recurrence_id: str | None = None
+    # The time in its series that a moved or changed occurrence replaces.
+    replaces: date | datetime | None = None
 
     @property
     def duration(self) -> timedelta:
@@ -66,12 +79,55 @@ class _Event:
         )
 
 
-async def async_generate_feed(hass: HomeAssistant, entry: ICalFeedConfigEntry) -> str:
-    """Collect the events of the calendars of a feed as an iCal document."""
+@dataclass(slots=True)
+class FeedDocument:
+    """The events of a feed, ready to be written as iCal."""
+
+    title: str
+    time_zone: str
+    color: str | None
+    events: list[_Event]
+    window: tuple[datetime, datetime]
+
+    def render(self, stamp: datetime) -> str:
+        """Write the feed, with the moment its contents last changed."""
+        lines = [
+            "BEGIN:VCALENDAR",
+            "VERSION:2.0",
+            "PRODID:-//Home Assistant//iCal feed//EN",
+            "CALSCALE:GREGORIAN",
+            f"X-WR-CALNAME:{_escape(self.title)}",
+            # Single times are in UTC; this tells apps where the calendar lives.
+            f"X-WR-TIMEZONE:{self.time_zone}",
+            f"REFRESH-INTERVAL;VALUE=DURATION:{REFRESH_INTERVAL}",
+            f"X-PUBLISHED-TTL:{REFRESH_INTERVAL}",
+        ]
+        if self.color:
+            lines.append(f"COLOR:{_css_color(self.color)}")
+            lines.append(f"X-APPLE-CALENDAR-COLOR:{self.color}")
+        local_series = self.time_zone != "UTC" and any(
+            event.rrule and isinstance(event.start, datetime) for event in self.events
+        )
+        if local_series:
+            start, end = self.window
+            lines.extend(_vtimezone(self.time_zone, start - timedelta(days=1), end))
+
+        zone = self.time_zone if local_series else None
+        for event in self.events:
+            lines.extend(_format_event(event, stamp, zone))
+        lines.append("END:VCALENDAR")
+        return "".join(f"{_fold(line)}\r\n" for line in lines)
+
+
+async def async_collect_feed(
+    hass: HomeAssistant, entry: ICalFeedConfigEntry
+) -> FeedDocument:
+    """Collect the events of the calendars of a feed."""
     options = entry.options
-    now = dt_util.utcnow()
-    start = dt_util.as_local(now - timedelta(days=options[CONF_PAST_DAYS]))
-    end = dt_util.as_local(now + timedelta(days=options[CONF_FUTURE_DAYS]))
+    # Whole days keep the feed the same all day, so apps can reuse it.
+    today = dt_util.start_of_local_day()
+    start = today - timedelta(days=options[CONF_PAST_DAYS])
+    end = today + timedelta(days=options[CONF_FUTURE_DAYS] + 1)
 
     component = hass.data.get(CALENDAR_DATA_COMPONENT)
     entities = [
@@ -84,6 +140,9 @@ async def async_generate_feed(hass: HomeAssistant, entry: ICalFeedConfigEntry) -
         return_exceptions=True,
     )
 
+    colors = _calendar_colors(hass, [entity_id for entity_id, _ in entities])
+    # Event colors only tell calendars apart in a feed of several.
+    event_colors = len(entities) > 1
     unavailable = entry.runtime_data.unavailable
     events: list[_Event] = []
     for (entity_id, _), result in zip(entities, results, strict=True):
@@ -100,55 +159,85 @@ async def async_generate_feed(hass: HomeAssistant, entry: ICalFeedConfigEntry) -
             _LOGGER.info("Calendar %s is available again", entity_id)
         state = hass.states.get(entity_id)
         name = state.name if state else entity_id
+        color = colors.get(entity_id) if event_colors else None
         events.extend(
             _feed_event(
                 entity_id,
                 name,
                 event,
+                color,
                 private=options[CONF_PRIVATE],
                 show_calendar=options[CONF_SHOW_CALENDAR],
             )
             for event in result
+            if _included(event, options[CONF_EVENT_TYPES], options[CONF_SKIP_TENTATIVE])
         )
 
     events = _combine_series(events, dt_util.get_default_time_zone())
     events.sort(key=lambda event: _sort_key(event.start))
 
-    time_zone = hass.config.time_zone
-    lines = [
-        "BEGIN:VCALENDAR",
-        "VERSION:2.0",
-        "PRODID:-//Home Assistant//iCal feed//EN",
-        "CALSCALE:GREGORIAN",
-        f"X-WR-CALNAME:{_escape(entry.title)}",
-        # Single times are in UTC; this tells apps where the calendar lives.
-        f"X-WR-TIMEZONE:{time_zone}",
-        f"REFRESH-INTERVAL;VALUE=DURATION:{REFRESH_INTERVAL}",
-        f"X-PUBLISHED-TTL:{REFRESH_INTERVAL}",
-    ]
-    local_series = time_zone != "UTC" and any(
-        event.rrule and isinstance(event.start, datetime) for event in events
-    )
-    if local_series:
-        lines.extend(_vtimezone(time_zone, start - timedelta(days=1), end))
-
-    seen: set[str] = set()
+    # Calendars can share an event; a feed may hold each one only once.
+    seen: set[tuple[str, date | datetime | None]] = set()
+    unique: list[_Event] = []
     for event in events:
-        # Calendars can share an event; a feed may hold each UID only once.
-        if event.uid in seen:
-            continue
-        seen.add(event.uid)
-        lines.extend(_format_event(event, now, time_zone if local_series else None))
-    lines.append("END:VCALENDAR")
+        if (key := (event.uid, event.replaces)) not in seen:
+            seen.add(key)
+            unique.append(event)
 
-    _LOGGER.debug("Feed %s has %s events", entry.title, len(seen))
-    return "".join(f"{_fold(line)}\r\n" for line in lines)
+    _LOGGER.debug("Feed %s has %s events", entry.title, len(unique))
+    return FeedDocument(
+        title=entry.title,
+        time_zone=hass.config.time_zone,
+        color=next(iter(colors.values()), None),
+        events=unique,
+        window=(start, end),
+    )
+
+
+def _included(event: CalendarEvent, event_types: str, skip_tentative: bool) -> bool:
+    """Return whether the filters of the feed let an event through."""
+    if skip_tentative and event.status is CalendarEventStatus.TENTATIVE:
+        return False
+    match event_types:
+        case EventTypes.TIMED:
+            return not event.all_day
+        case EventTypes.ALL_DAY:
+            return event.all_day
+    return True
+
+
+def _calendar_colors(hass: HomeAssistant, entity_ids: list[str]) -> dict[str, str]:
+    """Return the colors chosen for the calendars in Home Assistant."""
+    registry = er.async_get(hass)
+    colors: dict[str, str] = {}
+    for entity_id in entity_ids:
+        if (
+            (registry_entry := registry.async_get(entity_id))
+            and (calendar_options := registry_entry.options.get(CALENDAR_DOMAIN))
+            and (color := calendar_options.get("color"))
+        ):
+            colors[entity_id] = color.upper()
+    return colors
+
+
+def _css_color(hex_color: str) -> str:
+    """Return the CSS color name closest to a hex color."""
+    red, green, blue = rgb_hex_to_rgb_list(hex_color.removeprefix("#"))
+    return min(
+        _CSS_COLORS,
+        key=lambda name: (
+            (_CSS_COLORS[name].r - red) ** 2
+            + (_CSS_COLORS[name].g - green) ** 2
+            + (_CSS_COLORS[name].b - blue) ** 2
+        ),
+    )
 
 
 def _feed_event(
     entity_id: str,
     calendar_name: str,
     event: CalendarEvent,
+    color: str | None,
     *,
     private: bool,
     show_calendar: bool,
@@ -170,12 +259,14 @@ def _feed_event(
         description=description,
         location=location,
         status=event.status.value.upper() if event.status else None,
+        color=color,
         rrule=event.rrule,
         series=(
             (entity_id, event.uid)
             if event.uid and event.recurrence_id and event.rrule
             else None
         ),
+        recurrence_id=event.recurrence_id,
     )
 
 
@@ -195,9 +286,10 @@ def _combine_series(events: list[_Event], time_zone: tzinfo) -> list[_Event]:
 
     Calendars return each occurrence separately. Occurrences that follow the
     rule of their series become one event with an RRULE, ending at the last
-    occurrence in the feed. Times without an occurrence become an EXDATE, and
-    occurrences that were moved or changed stay separate events. So the feed
-    holds exactly the occurrences the calendar returned.
+    occurrence in the feed. A moved or changed occurrence replaces its time
+    in the series with a RECURRENCE-ID, and times without an occurrence
+    become an EXDATE. So the feed holds exactly the occurrences the calendar
+    returned.
     """
     groups: dict[tuple[str, str, str], list[_Event]] = {}
     single: list[_Event] = []
@@ -214,7 +306,15 @@ def _combine_series(events: list[_Event], time_zone: tzinfo) -> list[_Event]:
             continue
         master, others = series
         single.append(master)
-        single.extend(_without_rule(occurrence) for occurrence in others)
+        for occurrence in others:
+            _without_rule(occurrence)
+            if (slot := _replaced_slot(occurrence, master.exdates, time_zone)) is None:
+                single.append(occurrence)
+                continue
+            master.exdates.remove(slot)
+            occurrence.uid = series_uid
+            occurrence.replaces = slot
+            single.append(occurrence)
     return single
 
 
@@ -275,6 +375,34 @@ def _series(
     return master, [event for event in occurrences if id(event) not in covered_ids]
 
 
+def _replaced_slot(
+    occurrence: _Event, exdates: list[date | datetime], time_zone: tzinfo
+) -> date | datetime | None:
+    """Return the time in the series that a moved occurrence replaces.
+
+    Calendars report the original start as a recurrence ID, like `20261221`,
+    `20261221T083000` in local or UTC time, or `20261221T073000Z`.
+    """
+    recurrence_id = occurrence.recurrence_id or ""
+    candidates: list[date | datetime] = []
+    try:
+        if "T" not in recurrence_id:
+            candidates.append(datetime.strptime(recurrence_id, "%Y%m%d").date())
+        else:
+            moment = datetime.strptime(recurrence_id.rstrip("Z"), "%Y%m%dT%H%M%S")
+            if not recurrence_id.endswith("Z"):
+                candidates.append(moment.replace(tzinfo=time_zone))
+            candidates.append(moment.replace(tzinfo=UTC))
+    except ValueError:
+        return None
+    for candidate in candidates:
+        for slot in exdates:
+            # A date never equals a datetime, so series types cannot mix.
+            if type(slot) is type(candidate) and slot == candidate:
+                return slot
+    return None
+
+
 def _without_rule(event: _Event) -> _Event:
     """Return an occurrence as a single event."""
     event.rrule = None
@@ -298,19 +426,22 @@ def _sort_key(value: date | datetime) -> datetime:
     return datetime.combine(value, time(), dt_util.get_default_time_zone())
 
 
-def _format_event(event: _Event, now: datetime, time_zone: str | None) -> list[str]:
+def _format_event(event: _Event, stamp: datetime, time_zone: str | None) -> list[str]:
     """Translate an event into RFC 5545 lines.
 
-    Series use the local time zone when there is one, single events UTC.
+    Series and the occurrences that replace one of their times use the local
+    time zone when there is one; the times of other events are in UTC.
     """
     zone = time_zone if event.rrule else None
     lines = [
         "BEGIN:VEVENT",
         f"UID:{_escape(event.uid)}",
-        f"DTSTAMP:{_format_utc(now)}",
+        f"DTSTAMP:{_format_utc(stamp)}",
         _format_time("DTSTART", event.start, zone),
         _format_time("DTEND", event.end, zone),
     ]
+    if event.replaces is not None:
+        lines.append(_format_time("RECURRENCE-ID", event.replaces, time_zone))
     if event.rrule:
         lines.append(f"RRULE:{event.rrule}")
         lines.extend(_format_time("EXDATE", exdate, zone) for exdate in event.exdates)
@@ -321,6 +452,8 @@ def _format_event(event: _Event, now: datetime, time_zone: str | None) -> list[s
         lines.append(f"LOCATION:{_escape(event.location)}")
     if event.status:
         lines.append(f"STATUS:{event.status}")
+    if event.color:
+        lines.append(f"COLOR:{_css_color(event.color)}")
     lines.append("END:VEVENT")
     return lines
 

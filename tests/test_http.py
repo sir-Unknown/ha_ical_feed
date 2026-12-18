@@ -34,7 +34,7 @@ EXPECTED_FEED = (
     "BEGIN:VTIMEZONE\r\n"
     "TZID:Europe/Amsterdam\r\n"
     "BEGIN:STANDARD\r\n"
-    "DTSTART:20261210T130000\r\n"
+    "DTSTART:20261210T000000\r\n"
     "TZOFFSETFROM:+0100\r\n"
     "TZOFFSETTO:+0100\r\n"
     "TZNAME:CET\r\n"
@@ -47,7 +47,6 @@ EXPECTED_FEED = (
     "DTEND;TZID=Europe/Amsterdam:20261214T184500\r\n"
     "RRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20270111T170000Z\r\n"
     "EXDATE;TZID=Europe/Amsterdam:20261228T180000\r\n"
-    "EXDATE;TZID=Europe/Amsterdam:20270104T180000\r\n"
     "SUMMARY:Swimming\r\n"
     "LOCATION:Pool\r\n"
     "END:VEVENT\r\n"
@@ -89,10 +88,11 @@ EXPECTED_FEED = (
     "SUMMARY:Christmas\r\n"
     "END:VEVENT\r\n"
     "BEGIN:VEVENT\r\n"
-    "UID:swim-20270104T180000\r\n"
+    "UID:swim\r\n"
     "DTSTAMP:20261218T120000Z\r\n"
     "DTSTART:20270104T180000Z\r\n"
     "DTEND:20270104T184500Z\r\n"
+    "RECURRENCE-ID;TZID=Europe/Amsterdam:20270104T180000\r\n"
     "SUMMARY:Swimming\r\n"
     "LOCATION:Pool\r\n"
     "END:VEVENT\r\n"
@@ -323,33 +323,50 @@ async def test_cache(
     assert response.status == HTTPStatus.NOT_MODIFIED
     assert work.calls == 1
 
-    # The DTSTAMP follows the clock, so the regenerated feed differs.
+    work.events.append(
+        CalendarEvent(
+            start=local(2026, 12, 23, 9, 0),
+            end=local(2026, 12, 23, 10, 0),
+            summary="Review",
+            uid="review",
+        )
+    )
     freezer.tick(timedelta(seconds=2))
     response = await client.get(FEED_URL, headers={"If-None-Match": etag})
     assert work.calls == 2
     assert response.status == HTTPStatus.OK
     assert response.headers["ETag"] != etag
     assert response.headers["Last-Modified"] == "Fri, 18 Dec 2026 12:00:31 GMT"
+    assert "DTSTAMP:20261218T120031Z\r\n" in await response.text()
 
 
 @pytest.mark.usefixtures("loaded_entry")
-async def test_cache_keeps_date_of_unchanged_feed(
+async def test_unchanged_feed_keeps_date(
     hass_client_no_auth: ClientSessionGenerator,
     freezer: FrozenDateTimeFactory,
+    work: MockCalendar,
 ) -> None:
-    """A regenerated, identical feed keeps its Last-Modified date."""
+    """A feed with the same events stays the same all day.
+
+    So calendar apps that check it get `304 Not Modified`.
+    """
     client = await hass_client_no_auth()
     first = await client.get(FEED_URL)
+    etag = first.headers["ETag"]
 
-    # Only the moment the cache expires moves; the DTSTAMP stays the same.
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(
-            "custom_components.ical_feed.http.monotonic", lambda: 1e12, raising=True
-        )
-        second = await client.get(FEED_URL)
+    # 23:00 in Amsterdam, far beyond the cache.
+    freezer.tick(timedelta(hours=10))
+    response = await client.get(FEED_URL, headers={"If-None-Match": etag})
 
-    assert second.headers["ETag"] == first.headers["ETag"]
-    assert second.headers["Last-Modified"] == first.headers["Last-Modified"]
+    assert work.calls == 2
+    assert response.status == HTTPStatus.NOT_MODIFIED
+    assert response.headers["Last-Modified"] == first.headers["Last-Modified"]
+
+    # The next day, the time window moves.
+    freezer.tick(timedelta(hours=1))
+    response = await client.get(FEED_URL, headers={"If-None-Match": etag})
+
+    assert response.status == HTTPStatus.OK
 
 
 @pytest.mark.usefixtures("loaded_entry")

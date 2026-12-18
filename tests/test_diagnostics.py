@@ -41,6 +41,8 @@ async def test_diagnostics(
             "slug": "family",
             "past_days": 7,
             "future_days": 30,
+            "event_types": "all",
+            "skip_tentative": False,
             "show_calendar_name": False,
             "private": False,
         },

@@ -13,12 +13,14 @@ from pytest_homeassistant.typing import ClientSessionGenerator
 
 from custom_components.ical_feed.const import (
     CONF_CALENDARS,
+    CONF_EVENT_TYPES,
     CONF_FEED_URL,
     CONF_FUTURE_DAYS,
     CONF_PAST_DAYS,
     CONF_PRIVATE,
     CONF_SECRET,
     CONF_SHOW_CALENDAR,
+    CONF_SKIP_TENTATIVE,
     CONF_SLUG,
     CONF_WEBCAL_URL,
     DOMAIN,
@@ -77,11 +79,13 @@ async def test_user_flow(
         CONF_SLUG: expected_slug,
         CONF_PAST_DAYS: 3,
         CONF_FUTURE_DAYS: 60,
+        CONF_EVENT_TYPES: "all",
+        CONF_SKIP_TENTATIVE: False,
         CONF_SHOW_CALENDAR: False,
         CONF_PRIVATE: False,
     }
     entry = result["result"]
-    assert entry.minor_version == 4
+    assert entry.minor_version == 5
 
 
 @pytest.mark.usefixtures("loaded_entry")
@@ -142,6 +146,8 @@ async def test_options_flow(
             CONF_SLUG: "Werk Agenda",
             CONF_PAST_DAYS: 1,
             CONF_FUTURE_DAYS: 2,
+            CONF_EVENT_TYPES: "all_day",
+            CONF_SKIP_TENTATIVE: True,
             CONF_SHOW_CALENDAR: True,
             CONF_PRIVATE: True,
         },
@@ -154,6 +160,8 @@ async def test_options_flow(
         CONF_SLUG: "werk-agenda",
         CONF_PAST_DAYS: 1,
         CONF_FUTURE_DAYS: 2,
+        CONF_EVENT_TYPES: "all_day",
+        CONF_SKIP_TENTATIVE: True,
         CONF_SHOW_CALENDAR: True,
         CONF_PRIVATE: True,
     }

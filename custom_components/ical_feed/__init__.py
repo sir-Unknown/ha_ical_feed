@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 
+from homeassistant.const import Platform
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
@@ -14,16 +15,19 @@ from homeassistant.helpers.typing import ConfigType
 
 from .const import (
     CONF_CALENDARS,
+    CONF_EVENT_TYPES,
     CONF_FUTURE_DAYS,
     CONF_PAST_DAYS,
     CONF_PRIVATE,
     CONF_SECRET,
     CONF_SHOW_CALENDAR,
+    CONF_SKIP_TENTATIVE,
     CONF_SLUG,
     DEFAULT_FUTURE_DAYS,
     DEFAULT_PAST_DAYS,
     DOMAIN,
     LEGACY_SLUG,
+    EventTypes,
 )
 from .http import ICalFeedView
 from .models import ICalFeedConfigEntry, ICalFeedData
@@ -32,6 +36,7 @@ from .store import DATA_RETIRED_SECRETS, RetiredSecrets
 _LOGGER = logging.getLogger(__name__)
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+PLATFORMS = [Platform.SENSOR]
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -68,10 +73,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ICalFeedConfigEntry) -> 
     )
     # Calendars set up in YAML only get a state once Home Assistant started.
     entry.async_on_unload(async_at_started(hass, _async_check))
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ICalFeedConfigEntry) -> None:
     """Unload an iCal feed."""
+    await hass.config_entries.async_unload_platforms_or_raise(entry, PLATFORMS)
     # A disabled or deleted feed no longer needs its calendars.
     ir.async_delete_issue(hass, DOMAIN, missing_calendar_issue_id(entry.entry_id))
 
@@ -112,6 +119,16 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ICalFeedConfigEntry) -
                 CONF_PRIVATE: False,
             },
             minor_version=4,
+        )
+    if entry.minor_version < 5:
+        hass.config_entries.async_update_entry(
+            entry,
+            options={
+                **entry.options,
+                CONF_EVENT_TYPES: EventTypes.ALL,
+                CONF_SKIP_TENTATIVE: False,
+            },
+            minor_version=5,
         )
 
 

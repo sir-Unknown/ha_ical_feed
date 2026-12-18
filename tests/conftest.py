@@ -21,11 +21,13 @@ from pytest_homeassistant.common import MockConfigEntry, MockPlatform, mock_plat
 
 from custom_components.ical_feed.const import (
     CONF_CALENDARS,
+    CONF_EVENT_TYPES,
     CONF_FUTURE_DAYS,
     CONF_PAST_DAYS,
     CONF_PRIVATE,
     CONF_SECRET,
     CONF_SHOW_CALENDAR,
+    CONF_SKIP_TENTATIVE,
     CONF_SLUG,
     DOMAIN,
 )
@@ -217,11 +219,13 @@ def config_entry() -> MockConfigEntry:
             CONF_SLUG: "family",
             CONF_PAST_DAYS: 7,
             CONF_FUTURE_DAYS: 30,
+            CONF_EVENT_TYPES: "all",
+            CONF_SKIP_TENTATIVE: False,
             CONF_SHOW_CALENDAR: False,
             CONF_PRIVATE: False,
         },
         version=1,
-        minor_version=4,
+        minor_version=5,
     )
 
 

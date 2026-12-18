@@ -19,6 +19,9 @@ from homeassistant.helpers.selector import (
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
     TextSelector,
     TextSelectorConfig,
     TextSelectorType,
@@ -27,18 +30,21 @@ from homeassistant.util import slugify
 
 from .const import (
     CONF_CALENDARS,
+    CONF_EVENT_TYPES,
     CONF_FEED_URL,
     CONF_FUTURE_DAYS,
     CONF_PAST_DAYS,
     CONF_PRIVATE,
     CONF_SECRET,
     CONF_SHOW_CALENDAR,
+    CONF_SKIP_TENTATIVE,
     CONF_SLUG,
     CONF_WEBCAL_URL,
     DEFAULT_FUTURE_DAYS,
     DEFAULT_PAST_DAYS,
     DOMAIN,
     MAX_DAYS,
+    EventTypes,
 )
 from .store import DATA_RETIRED_SECRETS
 from .util import build_feed_url, build_webcal_url, generate_secret
@@ -78,6 +84,14 @@ OPTIONS_SCHEMA = probatio.Schema(
         probatio.Required(CONF_CALENDARS): _CALENDARS_SELECTOR,
         probatio.Required(CONF_SLUG): TextSelector(),
         **_WINDOW_FIELDS,
+        probatio.Required(CONF_EVENT_TYPES, default=EventTypes.ALL): SelectSelector(
+            SelectSelectorConfig(
+                options=list(EventTypes),
+                mode=SelectSelectorMode.LIST,
+                translation_key=CONF_EVENT_TYPES,
+            )
+        ),
+        probatio.Required(CONF_SKIP_TENTATIVE, default=False): BooleanSelector(),
         probatio.Required(CONF_SHOW_CALENDAR, default=False): BooleanSelector(),
         probatio.Required(CONF_PRIVATE, default=False): BooleanSelector(),
     }
@@ -88,7 +102,7 @@ class ICalFeedConfigFlow(ConfigFlow, domain=DOMAIN):
     """Create an iCal feed."""
 
     VERSION = 1
-    MINOR_VERSION = 4
+    MINOR_VERSION = 5
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -113,6 +127,8 @@ class ICalFeedConfigFlow(ConfigFlow, domain=DOMAIN):
                         CONF_SLUG: _slug(user_input.get(CONF_SLUG) or title),
                         CONF_PAST_DAYS: user_input[CONF_PAST_DAYS],
                         CONF_FUTURE_DAYS: user_input[CONF_FUTURE_DAYS],
+                        CONF_EVENT_TYPES: EventTypes.ALL,
+                        CONF_SKIP_TENTATIVE: False,
                         CONF_SHOW_CALENDAR: False,
                         CONF_PRIVATE: False,
                     },
@@ -170,6 +186,8 @@ class ICalFeedOptionsFlow(OptionsFlowWithReload):
                         CONF_SLUG: slug,
                         CONF_PAST_DAYS: user_input[CONF_PAST_DAYS],
                         CONF_FUTURE_DAYS: user_input[CONF_FUTURE_DAYS],
+                        CONF_EVENT_TYPES: user_input[CONF_EVENT_TYPES],
+                        CONF_SKIP_TENTATIVE: user_input[CONF_SKIP_TENTATIVE],
                         CONF_SHOW_CALENDAR: user_input[CONF_SHOW_CALENDAR],
                         CONF_PRIVATE: user_input[CONF_PRIVATE],
                     }

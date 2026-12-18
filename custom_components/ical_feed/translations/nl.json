@@ -43,6 +43,8 @@
           "slug": "Naam in de link",
           "past_days": "Dagen terug",
           "future_days": "Dagen vooruit",
+          "event_types": "Afspraken",
+          "skip_tentative": "Voorlopige afspraken weglaten",
           "show_calendar_name": "Kalendernaam in titels",
           "private": "Alleen bezette tijden tonen"
         },
@@ -53,6 +55,8 @@
           "slug": "De bestandsnaam aan het eind van de feed-link. Als je die wijzigt, verandert de link en moet je je kalender-apps op de nieuwe link abonneren.",
           "past_days": "Hoeveel dagen vóór vandaag de feed bevat (0-365).",
           "future_days": "Hoeveel dagen na vandaag de feed bevat (0-365).",
+          "event_types": "Welke afspraken de feed bevat. Bijvoorbeeld alleen hele-dag-afspraken voor een feed met verjaardagen en feestdagen.",
+          "skip_tentative": "Laat afspraken weg die nog niet bevestigd zijn, zoals uitnodigingen die je met misschien hebt beantwoord.",
           "show_calendar_name": "Zet de naam van de kalender vóór elke titel, zoals `[Werk] Planning`, zodat je ziet waar een afspraak vandaan komt.",
           "private": "Verbergt titels, omschrijvingen en locaties. Elke afspraak toont in plaats daarvan de naam van zijn kalender. Handig als je de feed deelt met iemand die alleen hoeft te zien wanneer je beschikbaar bent."
         }
@@ -82,6 +86,22 @@
             }
           }
         }
+      }
+    }
+  },
+  "selector": {
+    "event_types": {
+      "options": {
+        "all": "Alle afspraken",
+        "timed": "Alleen afspraken met een tijd",
+        "all_day": "Alleen hele-dag-afspraken"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "last_request": {
+        "name": "Laatst opgehaald"
       }
     }
   }

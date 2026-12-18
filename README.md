@@ -19,6 +19,9 @@ Requires Home Assistant 2026.12.2 or newer.
 - Limits the feed to a time window (days in the past and in the future).
 - Publishes recurring events as one series, so calendar apps show them as such.
 - Optionally puts the calendar name before each title, or only shows busy times.
+- Filters on all-day or timed events, and can leave out tentative events.
+- Passes on the colors of the calendars to calendar apps that support them.
+- Shows in a sensor when a calendar app last requested the feed.
 - Follows renamed calendars, and raises a repair issue when a calendar is removed or disabled.
 - Answers `410 Gone` for replaced and deleted links, so calendar apps stop polling them. Guessing links counts toward the IP ban of Home Assistant.
 - Supports conditional requests (`ETag`, `Last-Modified`), `HEAD` requests, and compression, so calendar apps only download changes.
@@ -30,12 +33,16 @@ Requires Home Assistant 2026.12.2 or newer.
 - Share when you are busy, without the details, with a colleague or partner.
 - Combine several calendars into one subscription.
 
+<!-- ha-marketplace:exclude-start -->
 ### Installation
 
-#### Via HACS
+#### Via the Marketplace
 
-1. Add this repository (`https://github.com/sir-Unknown/ha_ical_feed`) as a custom integration in HACS.
-2. Install **iCal feed** and restart Home Assistant.
+1. Open the repository in the Marketplace of your Home Assistant:
+
+   [![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=sir-Unknown&repository=ha_ical_feed&category=integration)
+
+2. Install **iCal feed**.
 3. Continue with the setup:
 
    [![Open your Home Assistant instance and start setting up iCal feed.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=ical_feed)
@@ -44,6 +51,7 @@ Requires Home Assistant 2026.12.2 or newer.
 
 1. Copy `custom_components/ical_feed` to the `custom_components` folder of your Home Assistant installation.
 2. Restart Home Assistant so the integration loads.
+<!-- ha-marketplace:exclude-end -->
 
 ### Setup
 
@@ -71,6 +79,8 @@ Select **Configure** on the feed to:
 | Feed link | The link to subscribe to (read-only). |
 | Subscription link | The same link with `webcal://`, which opens the subscription directly in Apple Calendar and Outlook (read-only). |
 | Calendars, link name, days | As in the setup. A new link name changes the link, so subscribe to the new link in your calendar apps. |
+| Events | All events, only events with a time, or only all-day events, for example for a feed of birthdays and holidays. |
+| Leave out tentative events | Leaves out events that are not confirmed yet. |
 | Show calendar name in titles | Puts the calendar name before each title, like `[Work] Planning`. |
 | Only show busy times | Hides titles, descriptions, and locations. Each event shows the name of its calendar instead. |
 
@@ -90,14 +100,33 @@ Feeds created before version 0.2.0 keep their link ending in `feed.ics`.
 
 Calendar apps need to reach Home Assistant at that address; a link with an internal address only works inside your home network.
 
+#### Subscribe in your calendar app
+
+| App | How |
+| --- | --- |
+| Apple Calendar (iPhone, iPad, Mac) | Open the subscription link (`webcal://…`) on the device, or choose **File → New calendar subscription** on a Mac and paste the feed link. |
+| Google Calendar | On a computer, open [calendar.google.com](https://calendar.google.com), select **+** next to **Other calendars**, choose **From URL**, and paste the feed link. The app on your phone cannot add a calendar by link, but shows it once you turn on **Sync** for it in its settings. |
+| Outlook | Choose **Add calendar → Subscribe from web**, and paste the feed link. |
+| Android without Google | An app like ICSx⁵ subscribes to the feed link directly. |
+
 ### Data updates
 
-The feed is generated when a calendar app requests it, and reused for 30 seconds. The feed asks calendar apps to check every 15 minutes, but each app decides for itself: Google Calendar can take up to 24 hours, Apple Calendar lets you choose the interval.
+The feed is generated when a calendar app requests it, and reused for 30 seconds. It only changes when the events change, so calendar apps that check it again get `304 Not Modified`. The time window covers whole days, from midnight to midnight.
+
+The feed asks calendar apps to check every 15 minutes, but each app decides for itself: Google Calendar can take up to 24 hours, Apple Calendar lets you choose the interval.
+
+#### Colors
+
+The feed passes on the color you chose for a calendar in Home Assistant. Apple Calendar uses the color of the first calendar for the whole feed, and some apps, like Thunderbird, also color each event after its calendar. Google Calendar and Outlook ignore the colors of a feed.
+
+#### Last request sensor
+
+Each feed has a device with a **Last request** sensor: when a calendar app last requested the feed. Use it in an automation to get a warning when your calendar app stopped syncing, for example when the sensor is older than a day.
 
 ### Known limitations
 
 - The feed is read-only; changes in a calendar app do not reach Home Assistant.
-- A recurring event shows as a series from its first to its last occurrence in the time window. Moved or changed occurrences show as separate events.
+- A recurring event shows as a series from its first to its last occurrence in the time window. A moved or changed occurrence replaces its time in the series.
 - When two calendars contain the same event (the same UID), the feed includes it once.
 - Single events are published in UTC, recurring events in the time zone of Home Assistant; calendar apps show both in your own time zone.
 
@@ -125,7 +154,9 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 ```
 
-GitHub Actions run these on every push, together with hassfest and the HACS validation. To publish a release, set `version` in `manifest.json` and push a tag like `v0.3.0`.
+Run `uv run pre-commit install` once to run ruff and mypy before every commit.
+
+GitHub Actions run the same checks on every push, together with hassfest and the Marketplace validation, and every week against the newest Home Assistant beta. To publish a release, set `version` in `manifest.json` and push a tag like `v0.4.0`.
 
 ---
 
@@ -139,22 +170,27 @@ Werkt met Home Assistant 2026.12.2 of nieuwer.
 - Beperkt de feed tot een tijdvenster (dagen terug en vooruit).
 - Publiceert herhalende afspraken als één reeks, zodat agenda-apps ze ook zo tonen.
 - Zet desgewenst de kalendernaam vóór elke titel, of toont alleen bezette tijden.
+- Filtert op hele-dag-afspraken of afspraken met een tijd, en kan voorlopige afspraken weglaten.
+- Geeft de kleuren van de kalenders door aan agenda-apps die dat ondersteunen.
+- Toont in een sensor wanneer een agenda-app de feed voor het laatst ophaalde.
 - Volgt hernoemde kalenders en maakt een reparatie-item aan als een kalender wordt verwijderd of uitgeschakeld.
 - Antwoordt `410 Gone` op vervangen en verwijderde links, zodat agenda-apps stoppen met ophalen. Links raden telt mee voor de IP-blokkade van Home Assistant.
 - Ondersteunt conditionele verzoeken (`ETag`, `Last-Modified`), `HEAD`-verzoeken en compressie, zodat agenda-apps alleen wijzigingen downloaden.
 
+<!-- ha-marketplace:exclude-start -->
 ### Installatie
 
-#### Via HACS
+#### Via de Marketplace
 
-1. Voeg deze repository (`https://github.com/sir-Unknown/ha_ical_feed`) toe als aangepaste integratie in HACS.
-2. Installeer **iCal feed** en herstart Home Assistant.
+1. Open de repository in de Marketplace van je Home Assistant met de knop hierboven.
+2. Installeer **iCal feed**.
 3. Ga verder met de configuratie via de knop hierboven, of via **Instellingen → Apparaten & diensten**.
 
 #### Handmatig
 
 1. Kopieer `custom_components/ical_feed` naar de map `custom_components` van je Home Assistant-installatie.
 2. Herstart Home Assistant zodat de integratie wordt geladen.
+<!-- ha-marketplace:exclude-end -->
 
 ### Configuratie
 
@@ -180,6 +216,8 @@ Kies **Configureren** bij de feed:
 | Feed-link | De link om je op te abonneren (alleen-lezen). |
 | Abonnementslink | Dezelfde link met `webcal://`, die het abonnement direct opent in Apple Agenda en Outlook (alleen-lezen). |
 | Kalenders, naam, dagen | Zoals bij de configuratie. Een nieuwe naam verandert de link, dus abonneer je agenda-apps daarna op de nieuwe link. |
+| Afspraken | Alle afspraken, alleen afspraken met een tijd, of alleen hele-dag-afspraken, bijvoorbeeld voor een feed met verjaardagen en feestdagen. |
+| Voorlopige afspraken weglaten | Laat afspraken weg die nog niet bevestigd zijn. |
 | Kalendernaam in titels | Zet de kalendernaam vóór elke titel, zoals `[Werk] Planning`. |
 | Alleen bezette tijden tonen | Verbergt titels, omschrijvingen en locaties. Elke afspraak toont in plaats daarvan de naam van zijn kalender. |
 
@@ -191,12 +229,25 @@ Iedereen met de link kan de feed lezen. Is de link uitgelekt, kies dan **Opnieuw
 
 De feed staat op `/ical/<secret>/<naam>.ics`. De opties tonen de volledige link, op basis van de externe URL van Home Assistant als die is ingesteld. Agenda-apps moeten Home Assistant op dat adres kunnen bereiken. Feeds van vóór versie 0.2.0 houden hun link die eindigt op `feed.ics`.
 
-De feed vraagt agenda-apps om elke 15 minuten te kijken, maar elke app bepaalt dat zelf; bij Google Agenda kan het tot 24 uur duren.
+#### Abonneren in je agenda-app
+
+| App | Hoe |
+| --- | --- |
+| Apple Agenda (iPhone, iPad, Mac) | Open de abonnementslink (`webcal://…`) op het apparaat, of kies op een Mac **Archief → Nieuw agenda-abonnement** en plak de feed-link. |
+| Google Agenda | Open op een computer [calendar.google.com](https://calendar.google.com), kies **+** naast **Andere agenda's**, kies **Via URL** en plak de feed-link. De app op je telefoon kan geen agenda via een link toevoegen, maar toont hem zodra je in de instellingen **Synchroniseren** aanzet. |
+| Outlook | Kies **Agenda toevoegen → Abonneren via internet** en plak de feed-link. |
+| Android zonder Google | Een app als ICSx⁵ abonneert zich direct op de feed-link. |
+
+De feed verandert alleen als de afspraken veranderen; agenda-apps die opnieuw kijken krijgen anders `304 Not Modified`. Het tijdvenster bestaat uit hele dagen, van middernacht tot middernacht. De feed vraagt agenda-apps om elke 15 minuten te kijken, maar elke app bepaalt dat zelf; bij Google Agenda kan het tot 24 uur duren.
+
+De feed geeft de kleur door die je in Home Assistant voor een kalender koos. Apple Agenda gebruikt de kleur van de eerste kalender voor de hele feed; Google Agenda en Outlook negeren kleuren uit een feed.
+
+Elke feed heeft een apparaat met de sensor **Laatst opgehaald**: wanneer een agenda-app de feed voor het laatst opvroeg. Gebruik die in een automatisering om een waarschuwing te krijgen als je agenda-app stopt met synchroniseren.
 
 ### Bekende beperkingen
 
 - De feed is alleen-lezen.
-- Een herhalende afspraak staat als reeks in de feed, van het eerste tot het laatste exemplaar in het tijdvenster. Verplaatste of gewijzigde exemplaren staan los in de feed.
+- Een herhalende afspraak staat als reeks in de feed, van het eerste tot het laatste exemplaar in het tijdvenster. Een verplaatst of gewijzigd exemplaar vervangt zijn tijd in de reeks.
 - Staat dezelfde afspraak (dezelfde UID) in twee kalenders, dan staat hij één keer in de feed.
 - Losse afspraken staan in UTC in de feed, reeksen in de tijdzone van Home Assistant; agenda-apps tonen beide in je eigen tijdzone.
 

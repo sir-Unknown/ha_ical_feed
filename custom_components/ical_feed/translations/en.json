@@ -43,6 +43,8 @@
           "slug": "Link name",
           "past_days": "Days in the past",
           "future_days": "Days in the future",
+          "event_types": "Events",
+          "skip_tentative": "Leave out tentative events",
           "show_calendar_name": "Show calendar name in titles",
           "private": "Only show busy times"
         },
@@ -53,6 +55,8 @@
           "slug": "The file name at the end of the feed link. Changing it changes the link, so you need to subscribe to the new link in your calendar apps.",
           "past_days": "How many days before today the feed includes (0-365).",
           "future_days": "How many days after today the feed includes (0-365).",
+          "event_types": "Which events the feed includes. For example, only all-day events for a feed of birthdays and holidays.",
+          "skip_tentative": "Leaves out events that are not confirmed yet, like invitations you answered with maybe.",
           "show_calendar_name": "Puts the calendar name before each title, like `[Work] Planning`, so you can see where an event comes from.",
           "private": "Hides titles, descriptions, and locations. Each event shows the name of its calendar instead. Useful when you share the feed with someone who only needs to see when you are available."
         }
@@ -82,6 +86,22 @@
             }
           }
         }
+      }
+    }
+  },
+  "selector": {
+    "event_types": {
+      "options": {
+        "all": "All events",
+        "timed": "Only events with a time",
+        "all_day": "Only all-day events"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "last_request": {
+        "name": "Last request"
       }
     }
   }
