@@ -2,62 +2,113 @@ rules:
   # Bronze
   action-setup:
     status: exempt
-    comment: Integration only exposes an HTTP feed.
+    comment: The integration does not register actions.
   appropriate-polling:
     status: exempt
-    comment: Feed is generated on demand.
+    comment: The feed is generated when a calendar app requests it.
   brands: done
   common-modules: done
-  config-flow: done
   config-flow-test-coverage: done
+  config-flow: done
   dependency-transparency: done
   docs-actions:
     status: exempt
-    comment: No actions or services registered.
+    comment: The integration does not register actions.
   docs-high-level-description: done
   docs-installation-instructions: done
   docs-removal-instructions: done
   entity-event-setup:
     status: exempt
-    comment: No entities exposed.
+    comment: The integration does not create entities.
   entity-unique-id:
     status: exempt
-    comment: No entities exposed.
+    comment: The integration does not create entities.
+  has-entity-name:
+    status: exempt
+    comment: The integration does not create entities.
   runtime-data: done
-  test-before-configure: done
-  test-before-setup: done
+  test-before-configure:
+    status: exempt
+    comment: There is no device or service to connect to.
+  test-before-setup:
+    status: exempt
+    comment: >-
+      There is no device or service to connect to. Missing calendars create a
+      repair issue instead.
   unique-config-entry: done
 
   # Silver
+  action-exceptions:
+    status: exempt
+    comment: The integration does not register actions.
   config-entry-unloading: done
   docs-configuration-parameters: done
+  docs-installation-parameters: done
   entity-unavailable:
     status: exempt
-    comment: No entities exposed.
+    comment: The integration does not create entities.
   integration-owner: done
-  log-when-unavailable:
-    status: exempt
-    comment: No entities exposed.
+  log-when-unavailable: done
   parallel-updates:
     status: exempt
-    comment: No polling.
-  reauthentication-flow: done
+    comment: The integration does not create entities.
+  reauthentication-flow:
+    status: exempt
+    comment: >-
+      The feed has no credentials. The secret in its URL is replaced with the
+      reconfiguration flow.
   test-coverage: done
 
   # Gold
   devices:
     status: exempt
-    comment: No devices exposed.
+    comment: The integration does not create devices.
   diagnostics: done
+  discovery-update-info:
+    status: exempt
+    comment: There is nothing to discover.
   discovery:
     status: exempt
-    comment: No discovery sources.
+    comment: There is nothing to discover.
   docs-data-update: done
   docs-examples: done
   docs-known-limitations: done
   docs-supported-devices:
     status: exempt
-    comment: No devices.
+    comment: The integration does not support devices.
   docs-supported-functions: done
   docs-troubleshooting: done
   docs-use-cases: done
+  dynamic-devices:
+    status: exempt
+    comment: The integration does not create devices.
+  entity-category:
+    status: exempt
+    comment: The integration does not create entities.
+  entity-device-class:
+    status: exempt
+    comment: The integration does not create entities.
+  entity-disabled-by-default:
+    status: exempt
+    comment: The integration does not create entities.
+  entity-translations:
+    status: exempt
+    comment: The integration does not create entities.
+  exception-translations:
+    status: exempt
+    comment: The integration does not raise user-facing exceptions.
+  icon-translations:
+    status: exempt
+    comment: The integration does not create entities.
+  reconfiguration-flow: done
+  repair-issues: done
+  stale-devices:
+    status: exempt
+    comment: The integration does not create devices.
+
+  # Platinum
+  async-dependency: done
+  inject-websession:
+    status: exempt
+    comment: The integration makes no HTTP requests.
+  strict-typing: done

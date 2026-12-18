@@ -1,0 +1,51 @@
+"""Tests that the translations are valid for the Home Assistant frontend."""
+
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+TRANSLATIONS = Path("custom_components/ical_feed/translations")
+# A placeholder the frontend fills in, like `{entry}`.
+PLACEHOLDER = re.compile(r"\{[a-z_]+\}")
+
+
+def _strings(data: Any, path: str = "") -> Iterator[tuple[str, str]]:
+    if isinstance(data, dict):
+        for key, value in data.items():
+            yield from _strings(value, f"{path}.{key}" if path else key)
+    elif isinstance(data, str):
+        yield path, data
+
+
+def _load(language: str) -> dict[str, str]:
+    return dict(_strings(json.loads((TRANSLATIONS / f"{language}.json").read_text())))
+
+
+@pytest.mark.parametrize("language", ["en", "nl"])
+def test_messages_parse(language: str) -> None:
+    """The frontend reads ICU messages: no tags, only simple placeholders.
+
+    Custom integrations get no `[%key:…]` references resolved.
+    """
+    for path, text in _load(language).items():
+        assert not re.search(r"[<>]", text), path
+        assert "[%key:" not in text, path
+        assert not re.search(r"'[{}<#]", text), path
+        assert not re.search(r"[{}]", PLACEHOLDER.sub("", text)), path
+
+
+def test_languages_match() -> None:
+    """Dutch has the same strings and placeholders as English."""
+    english, dutch = _load("en"), _load("nl")
+
+    assert set(dutch) == set(english)
+    for path, text in english.items():
+        assert sorted(PLACEHOLDER.findall(dutch[path])) == sorted(
+            PLACEHOLDER.findall(text)
+        ), path

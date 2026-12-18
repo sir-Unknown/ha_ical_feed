@@ -1,13 +1,14 @@
 {
   "domain": "ical_feed",
   "name": "iCal Feed",
-  "codeowners": ["@sir-Unkown"],
-  "documentation": "https://github.com/sir-Unknown/ha_ical_feed",
+  "codeowners": ["@sir-Unknown"],
   "config_flow": true,
-  "iot_class": "local_push",
+  "dependencies": ["calendar", "http"],
+  "documentation": "https://github.com/sir-Unknown/ha_ical_feed",
   "integration_type": "service",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/sir-Unknown/ha_ical_feed/issues",
   "loggers": ["custom_components.ical_feed"],
   "requirements": [],
-  "platforms": [],
-  "version": "0.1.0"
+  "version": "0.2.0"
 }

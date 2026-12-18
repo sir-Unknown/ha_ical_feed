@@ -2,83 +2,36 @@
 
 from __future__ import annotations
 
-from logging import Logger
 import secrets
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import network
+from homeassistant.helpers.network import NoURLAvailableError, get_url
 
-from .const import CONF_SECRET, ICAL_EXTENSION, PUBLIC_FEED_PATH
+from .const import CONF_SECRET, CONF_SLUG, FEED_PATH, ICAL_EXTENSION
 
 
 def generate_secret() -> str:
-    """Create a 256-bit URL-safe secret used in the shared URL."""
+    """Create a 256-bit URL-safe secret for the feed URL."""
     return secrets.token_urlsafe(32)
 
 
 def build_feed_url(hass: HomeAssistant, entry: ConfigEntry) -> str:
-    """Construct a URL that points to the feed."""
-    secret = entry.data.get(CONF_SECRET, "")
-    feed_slug = get_feed_slug(entry)
-    base_url = _get_base_url(hass)
-    path = f"{PUBLIC_FEED_PATH}/{secret}/{feed_slug}{ICAL_EXTENSION}"
-    if not base_url:
+    """Return the URL of a feed, preferably the external one."""
+    secret = entry.data[CONF_SECRET]
+    path = f"{FEED_PATH}/{secret}/{entry.options[CONF_SLUG]}{ICAL_EXTENSION}"
+    try:
+        base_url = get_url(hass, allow_ip=True, prefer_external=True)
+    except NoURLAvailableError:
         return path
     return f"{base_url}{path}"
 
 
-def _get_base_url(hass: HomeAssistant) -> str:
-    """Return best effort base URL to display to the user."""
-    for prefer_external in (True, False):
-        try:
-            return network.get_url(
-                hass,
-                allow_internal=True,
-                allow_ip=True,
-                prefer_external=prefer_external,
-            )
-        except HomeAssistantError:
-            continue
-    return ""
-
-
-def get_feed_slug(entry: ConfigEntry) -> str:
-    """Return a generic slug for the feed path."""
-    return "feed"
-
-
 def mask_feed_url(url: str) -> str:
-    """Return a masked version of the feed URL with the token obfuscated."""
-    if not url:
-        return ""
-    marker = "/ical/"
-    if marker not in url:
+    """Hide all but the edges of the secret in a feed URL."""
+    prefix, marker, remainder = url.partition(f"{FEED_PATH}/")
+    secret, slash, rest = remainder.partition("/")
+    if not marker or not slash:
         return url
-    prefix, remainder = url.split(marker, 1)
-    parts = remainder.split("/", 2)
-    if len(parts) < 2:
-        return url
-    secret = parts[0]
-    if len(secret) <= 6:
-        masked_secret = "***"
-    else:
-        masked_secret = f"{secret[:4]}…{secret[-4:]}"
-    parts[0] = masked_secret
-    masked_path = "/".join(parts)
-    return f"{prefix}{marker}{masked_path}"
-
-
-def log_feed_summary(
-    logger: Logger, entry: ConfigEntry, url: str, event_count: int
-) -> None:
-    """Log a short summary about a generated feed."""
-    masked = mask_feed_url(url)
-    entry_name = entry.title or entry.entry_id
-    logger.info(
-        "Feed %s served %s events (%s)",
-        entry_name,
-        event_count,
-        masked,
-    )
+    masked = f"{secret[:4]}…{secret[-4:]}" if len(secret) > 8 else "***"
+    return f"{prefix}{marker}{masked}/{rest}"

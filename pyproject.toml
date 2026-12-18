@@ -1,0 +1,40 @@
+[project]
+name = "ha-ical-feed"
+version = "0.1.0"
+description = "Home Assistant integration that serves calendars as a read-only ICS feed"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.14.2"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    # Pins Home Assistant and its test dependencies; raise it with Home Assistant.
+    "pytest-homeassistant==2026.12.2",
+    "mypy>=1.15",
+    "pytest-cov>=6.0",
+    "ruff>=0.11",
+]
+
+[tool.uv]
+package = false
+
+[tool.mypy]
+strict = true
+files = ["custom_components", "tests"]
+explicit_package_bases = true
+
+[[tool.mypy.overrides]]
+module = ["pytest_homeassistant.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+# Let Home Assistant install its httpx alias before respx is imported.
+addopts = "-p no:respx"
+pythonpath = ["."]
+
+[tool.ruff]
+target-version = "py314"

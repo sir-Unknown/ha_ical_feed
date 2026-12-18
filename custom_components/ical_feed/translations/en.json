@@ -1,68 +1,77 @@
 {
   "config": {
-    "title": "iCal feed",
     "step": {
       "user": {
         "title": "Create iCal feed",
-        "description": "Select which calendars should be exposed through the feed.",
+        "description": "Select the calendars to publish in one feed.",
         "data": {
-          "calendars": "Calendar",
+          "calendars": "Calendars",
+          "slug": "Link name",
           "past_days": "Days in the past",
           "future_days": "Days in the future"
+        },
+        "data_description": {
+          "calendars": "The events of all these calendars appear in the feed.",
+          "slug": "The file name at the end of the feed link, like `family` in `…/family.ics`. Leave empty to name it after the calendars.",
+          "past_days": "How many days before today the feed includes (0-365).",
+          "future_days": "How many days after today the feed includes (0-365)."
         }
       },
-      "reauth_confirm": {
-        "title": "Regenerate feed link",
-        "description": "Home Assistant will create a new secret for {entry}. Share the refreshed feed link with your calendar app to continue syncing."
+      "reconfigure": {
+        "title": "Create new feed link",
+        "description": "Home Assistant creates a new secret for {entry}. The old feed link stops working, so you need to subscribe to the new link in your calendar apps.\n\nYou can find the new link in the options of the feed."
       }
     },
     "error": {
-      "no_selection": "Select a calendar."
+      "no_selection": "Select at least one calendar."
     },
     "abort": {
-      "no_calendars": "No calendar entities available.",
-      "reauth_successful": "The feed link was regenerated successfully.",
-      "unknown_entry": "The configuration entry could not be found."
+      "already_configured": "A feed with these calendars already exists.",
+      "no_calendars": "There are no calendar entities to publish.",
+      "reconfigure_successful": "The feed link has been replaced."
     }
   },
   "options": {
     "step": {
       "init": {
         "title": "Feed settings",
-        "description": "Choose which calendars to expose, adjust the time window and then copy the feed link at the top of this form.",
+        "description": "Copy the feed link, choose the calendars, and adjust the time window. To replace the link, select **Reconfigure** in the menu of the feed.",
         "data": {
-          "feed_url": "Feed URL",
+          "feed_url": "Feed link",
           "calendars": "Calendars",
+          "slug": "Link name",
           "past_days": "Days in the past",
-          "future_days": "Days in the future",
-          "regenerate_link": "Create new feed link"
+          "future_days": "Days in the future"
         },
         "data_description": {
-          "feed_url": "Copy and share this link. Enable 'Create new feed link' if you need to rotate the secret.",
-          "calendars": "Select the calendar entities that should be included in the feed.",
-          "past_days": "How many days prior to today to include (0-365).",
-          "future_days": "How many days ahead to include (0-365).",
-          "regenerate_link": "Enable this to generate a new secret when you submit the form."
+          "feed_url": "Subscribe to this link in your calendar app. Anyone with the link can read the feed.",
+          "calendars": "The events of all these calendars appear in the feed.",
+          "slug": "The file name at the end of the feed link. Changing it changes the link, so you need to subscribe to the new link in your calendar apps.",
+          "past_days": "How many days before today the feed includes (0-365).",
+          "future_days": "How many days after today the feed includes (0-365)."
         }
       }
+    },
+    "error": {
+      "no_selection": "Select at least one calendar.",
+      "no_slug": "Enter a name for the link."
     }
   },
   "issues": {
     "missing_calendar": {
-      "title": "Configured calendars are missing",
-      "description": "One or more calendar entities configured for {entry} can no longer be found (for example because the calendar integration was removed or the entity was renamed).\n\nEvents from these calendars will not be included in the iCal feed.\n\nTo fix this, select **Fix**, choose one or more available calendars, and submit.\n\nMissing calendars: {calendars}.",
+      "title": "Calendars of {entry} are missing",
+      "description": "Home Assistant cannot find these calendars of the feed {entry}: {calendars}. Their integration may have been removed, or the calendar entity was disabled.\n\nThe feed does not include events from these calendars.\n\nTo fix this, select **Submit**, choose the calendars the feed should include, and confirm.",
       "fix_flow": {
         "abort": {
-          "no_calendars": "No calendar entities available.",
-          "unknown_entry": "The configuration entry could not be found."
+          "unknown_entry": "The feed no longer exists."
         },
         "error": {
-          "no_selection": "[%key:component::ical_feed::config::error::no_selection%]"
+          "no_selection": "Select at least one calendar."
         },
         "step": {
-          "init": {
-            "title": "Update calendars",
-            "description": "Choose the calendars that should be included in {entry}.\n\nMissing calendars: {calendars}.",
+          "calendars": {
+            "title": "Choose calendars",
+            "description": "Choose the calendars of the feed {entry}.\n\nMissing calendars: {calendars}.",
             "data": {
               "calendars": "Calendars"
             }

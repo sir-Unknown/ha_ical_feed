@@ -1,68 +1,77 @@
 {
   "config": {
-    "title": "iCal feed",
     "step": {
       "user": {
-        "title": "Nieuwe iCal feed",
-        "description": "Selecteer welke kalenders in de feed moeten worden opgenomen.",
+        "title": "Nieuwe iCal-feed",
+        "description": "Selecteer de kalenders die je in één feed wilt publiceren.",
         "data": {
-          "calendars": "Kalender",
+          "calendars": "Kalenders",
+          "slug": "Naam in de link",
           "past_days": "Dagen terug",
           "future_days": "Dagen vooruit"
+        },
+        "data_description": {
+          "calendars": "De afspraken van al deze kalenders komen in de feed.",
+          "slug": "De bestandsnaam aan het eind van de feed-link, zoals `gezin` in `…/gezin.ics`. Laat leeg om de namen van de kalenders te gebruiken.",
+          "past_days": "Hoeveel dagen vóór vandaag de feed bevat (0-365).",
+          "future_days": "Hoeveel dagen na vandaag de feed bevat (0-365)."
         }
       },
-      "reauth_confirm": {
-        "title": "Feed-link vernieuwen",
-        "description": "Home Assistant maakt een nieuw geheim aan voor {entry}. Deel de vernieuwde feed-link met je kalender-app om te blijven synchroniseren."
+      "reconfigure": {
+        "title": "Nieuwe feed-link maken",
+        "description": "Home Assistant maakt een nieuw geheim voor {entry}. De oude feed-link werkt daarna niet meer, dus je moet je kalender-apps op de nieuwe link abonneren.\n\nDe nieuwe link vind je in de opties van de feed."
       }
     },
     "error": {
-      "no_selection": "Selecteer een kalender."
+      "no_selection": "Selecteer minstens één kalender."
     },
     "abort": {
-      "no_calendars": "Er zijn geen kalender entiteiten beschikbaar.",
-      "reauth_successful": "De feed-link is vernieuwd.",
-      "unknown_entry": "Het configuratie-item kan niet worden gevonden."
+      "already_configured": "Er bestaat al een feed met deze kalenders.",
+      "no_calendars": "Er zijn geen kalenderentiteiten om te publiceren.",
+      "reconfigure_successful": "De feed-link is vervangen."
     }
   },
   "options": {
     "step": {
       "init": {
         "title": "Feedinstellingen",
-        "description": "Kies welke kalenders je wilt delen, pas het tijdsvenster aan en kopieer daarna het veld 'Feed-link' bovenaan het formulier.",
+        "description": "Kopieer de feed-link, kies de kalenders en pas het tijdvenster aan. Wil je de link vervangen, kies dan **Opnieuw configureren** in het menu van de feed.",
         "data": {
           "feed_url": "Feed-link",
           "calendars": "Kalenders",
+          "slug": "Naam in de link",
           "past_days": "Dagen terug",
-          "future_days": "Dagen vooruit",
-          "regenerate_link": "Nieuwe feed-link maken"
+          "future_days": "Dagen vooruit"
         },
         "data_description": {
-          "feed_url": "Kopieer en deel deze link. Gebruik 'Nieuwe feed-link maken' om het geheim te vernieuwen.",
-          "calendars": "Selecteer welke kalenderentiteiten in de feed moeten worden opgenomen.",
-          "past_days": "Aantal dagen terug om mee te nemen (0-365).",
-          "future_days": "Aantal dagen vooruit om mee te nemen (0-365).",
-          "regenerate_link": "Schakel dit in om een nieuw geheim te maken wanneer je opslaat."
+          "feed_url": "Abonneer je kalender-app op deze link. Iedereen met de link kan de feed lezen.",
+          "calendars": "De afspraken van al deze kalenders komen in de feed.",
+          "slug": "De bestandsnaam aan het eind van de feed-link. Als je die wijzigt, verandert de link en moet je je kalender-apps op de nieuwe link abonneren.",
+          "past_days": "Hoeveel dagen vóór vandaag de feed bevat (0-365).",
+          "future_days": "Hoeveel dagen na vandaag de feed bevat (0-365)."
         }
       }
+    },
+    "error": {
+      "no_selection": "Selecteer minstens één kalender.",
+      "no_slug": "Vul een naam voor de link in."
     }
   },
   "issues": {
     "missing_calendar": {
-      "title": "Geselecteerde kalenders ontbreken",
-      "description": "Een of meer kalenderentiteiten die je voor {entry} hebt geselecteerd, kunnen niet meer worden gevonden (bijvoorbeeld omdat de kalenderintegratie is verwijderd of de entiteit is hernoemd).\n\nGebeurtenissen uit deze kalenders worden niet meegenomen in de iCal-feed.\n\nLos dit op door op **Oplossen** te klikken, één of meer beschikbare kalenders te kiezen en op te slaan.\n\nOntbrekende kalenders: {calendars}.",
+      "title": "Kalenders van {entry} ontbreken",
+      "description": "Home Assistant kan deze kalenders van de feed {entry} niet vinden: {calendars}. Mogelijk is hun integratie verwijderd of is de kalenderentiteit uitgeschakeld.\n\nDe feed bevat geen afspraken uit deze kalenders.\n\nLos dit op door **Verzenden** te kiezen, de kalenders voor de feed te selecteren en te bevestigen.",
       "fix_flow": {
         "abort": {
-          "no_calendars": "Er zijn geen kalenderentiteiten beschikbaar.",
-          "unknown_entry": "Het configuratie-item kan niet worden gevonden."
+          "unknown_entry": "De feed bestaat niet meer."
         },
         "error": {
-          "no_selection": "[%key:component::ical_feed::config::error::no_selection%]"
+          "no_selection": "Selecteer minstens één kalender."
         },
         "step": {
-          "init": {
-            "title": "Kalenders bijwerken",
-            "description": "Kies welke kalenders in {entry} moeten worden opgenomen.\n\nOntbrekende kalenders: {calendars}.",
+          "calendars": {
+            "title": "Kalenders kiezen",
+            "description": "Kies de kalenders van de feed {entry}.\n\nOntbrekende kalenders: {calendars}.",
             "data": {
               "calendars": "Kalenders"
             }

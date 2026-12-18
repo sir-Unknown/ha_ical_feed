@@ -1,147 +1,148 @@
-"""Home Assistant setup for the iCal feed integration."""
+"""Serve Home Assistant calendars as a read-only iCal feed."""
 
 from __future__ import annotations
 
 import logging
-from typing import Any
 
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers import entity_registry as er, issue_registry as ir
+from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import async_track_entity_registry_updated_event
-from homeassistant.helpers.issue_registry import IssueSeverity
+from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.typing import ConfigType
 
 from .const import (
     CONF_CALENDARS,
-    DATA_CACHE,
-    DATA_ENTRIES,
-    DATA_LISTENERS,
-    DATA_VIEW,
+    CONF_FUTURE_DAYS,
+    CONF_PAST_DAYS,
+    CONF_SLUG,
+    DEFAULT_FUTURE_DAYS,
+    DEFAULT_PAST_DAYS,
     DOMAIN,
+    LEGACY_SLUG,
 )
 from .http import ICalFeedView
+from .models import ICalFeedConfigEntry, ICalFeedData
 
 _LOGGER = logging.getLogger(__name__)
 
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
-async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
-    """Set up the iCal feed namespace."""
-    domain_data = _async_get_domain_data(hass)
-    if not domain_data[DATA_VIEW]:
-        hass.http.register_view(ICalFeedView(hass))
-        domain_data[DATA_VIEW] = True
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register the feed endpoint shared by all feeds."""
+    hass.http.register_view(ICalFeedView(hass))
     return True
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Set up an iCal feed entry."""
-    domain_data = _async_get_domain_data(hass)
-    domain_data[DATA_ENTRIES][entry.entry_id] = entry
-    domain_data[DATA_CACHE].pop(entry.entry_id, None)
-    _async_register_registry_listener(hass, entry)
-    _async_check_missing_calendars(hass, entry)
-    entry.async_on_unload(entry.add_update_listener(_update_entry))
-    return True
-
-
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Unload a config entry."""
-    domain_data = _async_get_domain_data(hass)
-    domain_data[DATA_ENTRIES].pop(entry.entry_id, None)
-    domain_data[DATA_CACHE].pop(entry.entry_id, None)
-    _async_remove_registry_listener(hass, entry.entry_id)
-    ir.async_delete_issue(hass, DOMAIN, _build_issue_id(entry.entry_id))
-    return True
-
-
-async def _update_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Handle updates triggered by the options flow."""
-    domain_data = _async_get_domain_data(hass)
-    domain_data[DATA_ENTRIES][entry.entry_id] = entry
-    domain_data[DATA_CACHE].pop(entry.entry_id, None)
-    _async_register_registry_listener(hass, entry)
-    _async_check_missing_calendars(hass, entry)
-
-
-def _async_get_domain_data(hass: HomeAssistant) -> dict[str, Any]:
-    """Return the integration data container."""
-    return hass.data.setdefault(
-        DOMAIN,
-        {
-            DATA_ENTRIES: {},
-            DATA_LISTENERS: {},
-            DATA_VIEW: False,
-            DATA_CACHE: {},
-        },
-    )
-
-
-def _async_register_registry_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Track entity registry updates for the configured calendars."""
-    domain_data = _async_get_domain_data(hass)
-    _async_remove_registry_listener(hass, entry.entry_id)
-    calendars = [entity_id.lower() for entity_id in entry.data.get(CONF_CALENDARS, [])]
-    if not calendars:
-        return
-
-    entry_id = entry.entry_id
+async def async_setup_entry(hass: HomeAssistant, entry: ICalFeedConfigEntry) -> None:
+    """Set up an iCal feed."""
+    entry.runtime_data = ICalFeedData()
 
     @callback
-    def _handle_registry_event(_event) -> None:
-        if entry_id not in domain_data[DATA_ENTRIES]:
+    def _async_check(_: HomeAssistant) -> None:
+        async_check_missing_calendars(hass, entry)
+
+    @callback
+    def _async_registry_updated(
+        event: Event[er.EventEntityRegistryUpdatedData],
+    ) -> None:
+        data = event.data
+        if data["action"] == "update" and "old_entity_id" in data:
+            _async_follow_rename(hass, entry, data["old_entity_id"], data["entity_id"])
             return
-        _async_check_missing_calendars(hass, domain_data[DATA_ENTRIES][entry_id])
+        async_check_missing_calendars(hass, entry)
 
-    listener = async_track_entity_registry_updated_event(
-        hass, calendars, _handle_registry_event
+    entry.async_on_unload(
+        async_track_entity_registry_updated_event(
+            hass, entry.options[CONF_CALENDARS], _async_registry_updated
+        )
     )
-    domain_data[DATA_LISTENERS][entry.entry_id] = listener
+    # Calendars set up in YAML only get a state once Home Assistant started.
+    entry.async_on_unload(async_at_started(hass, _async_check))
 
 
-def _async_remove_registry_listener(hass: HomeAssistant, entry_id: str) -> None:
-    """Remove a previously registered registry listener."""
-    domain_data = _async_get_domain_data(hass)
-    if unsub := domain_data[DATA_LISTENERS].pop(entry_id, None):
-        unsub()
+async def async_unload_entry(hass: HomeAssistant, entry: ICalFeedConfigEntry) -> None:
+    """Unload an iCal feed."""
+    # A disabled or deleted feed no longer needs its calendars.
+    ir.async_delete_issue(hass, DOMAIN, missing_calendar_issue_id(entry.entry_id))
 
 
-def _build_issue_id(entry_id: str) -> str:
-    """Return a unique issue id for an entry."""
+async def async_migrate_entry(hass: HomeAssistant, entry: ICalFeedConfigEntry) -> None:
+    """Migrate a feed to the current version."""
+    if entry.minor_version < 2:
+        # The settings moved from the entry data to its options.
+        data = dict(entry.data)
+        options = {
+            CONF_CALENDARS: data.pop(CONF_CALENDARS, []),
+            CONF_PAST_DAYS: data.pop(CONF_PAST_DAYS, DEFAULT_PAST_DAYS),
+            CONF_FUTURE_DAYS: data.pop(CONF_FUTURE_DAYS, DEFAULT_FUTURE_DAYS),
+        }
+        hass.config_entries.async_update_entry(
+            entry, data=data, options=options, minor_version=2
+        )
+    if entry.minor_version < 3:
+        # Keep the URL that calendar apps subscribed to.
+        hass.config_entries.async_update_entry(
+            entry,
+            options={**entry.options, CONF_SLUG: LEGACY_SLUG},
+            minor_version=3,
+        )
+
+
+def missing_calendar_issue_id(entry_id: str) -> str:
+    """Return the id of the missing calendar issue of a feed."""
     return f"{entry_id}_missing_calendar"
 
 
-def _async_check_missing_calendars(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Create or clear a repair issue when a calendar disappears."""
+@callback
+def _async_follow_rename(
+    hass: HomeAssistant, entry: ICalFeedConfigEntry, old_id: str, new_id: str
+) -> None:
+    """Keep a renamed calendar in the feed."""
+    calendars = [
+        new_id if entity_id == old_id else entity_id
+        for entity_id in entry.options[CONF_CALENDARS]
+    ]
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, CONF_CALENDARS: calendars}
+    )
+    hass.config_entries.async_schedule_reload(entry.entry_id)
+
+
+@callback
+def async_check_missing_calendars(
+    hass: HomeAssistant, entry: ICalFeedConfigEntry
+) -> None:
+    """Create or clear a repair issue for calendars that are gone."""
     registry = er.async_get(hass)
     missing = [
         entity_id
-        for entity_id in entry.data.get(CONF_CALENDARS, [])
-        if registry.async_get(entity_id) is None
+        for entity_id in entry.options[CONF_CALENDARS]
+        if (
+            registry_entry.disabled
+            if (registry_entry := registry.async_get(entity_id))
+            else hass.states.get(entity_id) is None
+        )
     ]
 
-    issue_id = _build_issue_id(entry.entry_id)
-    if missing:
-        ir.async_create_issue(
-            hass,
-            DOMAIN,
-            issue_id,
-            data={"entry_id": entry.entry_id},
-            is_fixable=True,
-            issue_domain=DOMAIN,
-            severity=IssueSeverity.ERROR,
-            translation_key="missing_calendar",
-            translation_placeholders={
-                "entry": entry.title or entry.entry_id,
-                "calendars": ", ".join(missing),
-            },
-        )
-        _LOGGER.debug(
-            "Missing calendars for %s detected: %s",
-            entry.entry_id,
-            ", ".join(missing),
-        )
+    issue_id = missing_calendar_issue_id(entry.entry_id)
+    if not missing:
+        ir.async_delete_issue(hass, DOMAIN, issue_id)
         return
 
-    ir.async_delete_issue(hass, DOMAIN, issue_id)
-    _LOGGER.debug("All calendars available again for %s", entry.entry_id)
+    _LOGGER.debug("Calendars of %s are missing: %s", entry.title, missing)
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        issue_id,
+        data={"entry_id": entry.entry_id},
+        is_fixable=True,
+        severity=ir.IssueSeverity.ERROR,
+        translation_key="missing_calendar",
+        translation_placeholders={
+            "entry": entry.title,
+            "calendars": ", ".join(missing),
+        },
+    )
