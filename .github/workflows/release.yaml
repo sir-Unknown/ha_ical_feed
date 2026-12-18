@@ -18,13 +18,30 @@ jobs:
         with:
           persist-credentials: false
       - name: Check the version
-        # HACS installs the release; the manifest has to name the same version.
+        # The Marketplace installs the release; the manifest has to name the
+        # same version.
         run: |
           manifest=$(jq -r .version custom_components/ical_feed/manifest.json)
           if [ "v${manifest}" != "${GITHUB_REF_NAME}" ]; then
             echo "::error::Tag ${GITHUB_REF_NAME} does not match version ${manifest} in manifest.json"
             exit 1
           fi
+      - name: Release notes
+        # Users read these in the update entity, so they come from the
+        # changelog instead of a list of commits.
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v heading="## ${version}" '
+            $0 == heading { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > notes.md
+          if [ ! -s notes.md ]; then
+            echo "::error::CHANGELOG.md has no section ## ${version}"
+            exit 1
+          fi
       - uses: softprops/action-gh-release@v3
         with:
-          generate_release_notes: true
+          body_path: notes.md
+          # Tags like v0.5.0b1 only reach users who turned on pre-releases.
+          prerelease: ${{ contains(github.ref_name, 'b') || contains(github.ref_name, 'rc') }}

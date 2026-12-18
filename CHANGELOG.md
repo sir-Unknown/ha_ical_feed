@@ -1,0 +1,50 @@
+# Changelog
+
+The release notes of each version. Home Assistant shows them in the update of the integration, under **Settings → Updates**.
+
+## 0.4.0
+
+Requires Home Assistant 2026.12.2 or newer.
+
+### What changes for you
+
+- Each feed now has a device with a **Last request** sensor. Use it in an automation to get a warning when your calendar app stops syncing.
+- The time window of a feed now covers whole days, from midnight to midnight. The first and last day of the window can show a few more events than before.
+
+### New
+
+- Choose which events a feed includes: all events, only events with a time, or only all-day events.
+- Leave out tentative events.
+- The colors you chose for your calendars reach Apple Calendar and other apps that support them.
+
+### Improved
+
+- A feed only changes when its events change, so calendar apps that check it get `304 Not Modified` and download less.
+- A moved or changed occurrence of a recurring event stays part of its series in calendar apps.
+
+## 0.3.0
+
+Requires Home Assistant 2026.12.2 or newer.
+
+### What changes for you
+
+- **Create a new feed link** moved from the options to **Reconfigure** in the menu of the feed.
+- Existing feed links keep working; they still end in `feed.ics`.
+- Times of single events are now published in UTC. Calendar apps show them in your own time zone.
+
+### New
+
+- Publish several calendars in one feed.
+- Choose the name at the end of the feed link, like `family.ics`.
+- Recurring events are published as one series.
+- Show the calendar name before each title, or only show busy times.
+- A `webcal://` subscription link in the options opens the subscription directly in Apple Calendar and Outlook.
+- Replaced and deleted links answer `410 Gone`, so calendar apps stop polling them. Guessing links counts toward the IP ban of Home Assistant.
+- A renamed calendar stays in the feed, and a repair issue appears when a calendar is removed or disabled.
+- The diagnostics show when the feed was last requested, and by which app.
+
+### Fixed
+
+- Long lines are folded, as calendar apps expect.
+- Occurrences of a recurring event no longer overwrite each other.
+- A secret with special characters in the link no longer causes an error.
