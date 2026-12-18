@@ -2,7 +2,7 @@
 
 The release notes of each version. Home Assistant shows them in the update of the integration, under **Settings → Updates**.
 
-## 0.5.0
+## 0.4.1
 
 Requires Home Assistant 2026.12.2 or newer.
 
