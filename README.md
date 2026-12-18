@@ -100,8 +100,6 @@ The feed lives at `/ical/<secret>/<name>.ics`. The options show the full link, b
 https://example.duckdns.org/ical/SECRET/family.ics
 ```
 
-Feeds created before version 0.2.0 keep their link ending in `feed.ics`.
-
 Calendar apps need to reach Home Assistant at that address; a link with an internal address only works inside your home network.
 
 #### Subscribe in your calendar app
@@ -212,7 +210,7 @@ Iedereen met de link kan de feed lezen. Is de link uitgelekt, kies dan **Opnieuw
 
 ### Feed gebruiken
 
-De feed staat op `/ical/<secret>/<naam>.ics`. De opties tonen de volledige link, op basis van de externe URL van Home Assistant als die is ingesteld. Agenda-apps moeten Home Assistant op dat adres kunnen bereiken. Feeds van vóór versie 0.2.0 houden hun link die eindigt op `feed.ics`.
+De feed staat op `/ical/<secret>/<naam>.ics`. De opties tonen de volledige link, op basis van de externe URL van Home Assistant als die is ingesteld. Agenda-apps moeten Home Assistant op dat adres kunnen bereiken.
 
 #### Abonneren in je agenda-app
 
