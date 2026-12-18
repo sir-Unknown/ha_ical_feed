@@ -53,12 +53,11 @@ async def test_migrate_settings_to_options(hass: HomeAssistant) -> None:
     await hass.config_entries.async_setup(entry.entry_id)
 
     assert entry.state is ConfigEntryState.LOADED
-    assert entry.minor_version == 5
-    assert entry.data == {CONF_SECRET: SECRET}
+    assert entry.minor_version == 6
     # The feed keeps the link calendar apps subscribed to.
+    assert entry.data == {CONF_SECRET: SECRET, CONF_SLUG: "feed"}
     assert entry.options == {
         CONF_CALENDARS: [WORK],
-        CONF_SLUG: "feed",
         CONF_PAST_DAYS: 2,
         CONF_FUTURE_DAYS: 5,
         CONF_SHOW_CALENDAR: False,
@@ -66,6 +65,36 @@ async def test_migrate_settings_to_options(hass: HomeAssistant) -> None:
         CONF_EVENT_TYPES: "all",
         CONF_SKIP_TENTATIVE: False,
     }
+
+
+@pytest.mark.usefixtures("calendars")
+async def test_migrate_link_name_to_data(hass: HomeAssistant) -> None:
+    """Feeds of version 1.5 keep their link name, which can no longer change."""
+    options = {
+        CONF_CALENDARS: [WORK],
+        CONF_PAST_DAYS: 2,
+        CONF_FUTURE_DAYS: 5,
+        CONF_SHOW_CALENDAR: True,
+        CONF_PRIVATE: False,
+        CONF_EVENT_TYPES: "timed",
+        CONF_SKIP_TENTATIVE: True,
+    }
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Work",
+        data={CONF_SECRET: SECRET},
+        options={**options, CONF_SLUG: "werk"},
+        version=1,
+        minor_version=5,
+    )
+    entry.add_to_hass(hass)
+
+    await hass.config_entries.async_setup(entry.entry_id)
+
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.minor_version == 6
+    assert entry.data == {CONF_SECRET: SECRET, CONF_SLUG: "werk"}
+    assert entry.options == options
 
 
 async def test_unload(hass: HomeAssistant, loaded_entry: MockConfigEntry) -> None:

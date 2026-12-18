@@ -74,9 +74,9 @@ async def test_user_flow(
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "Family, Work"
     assert len(result["data"][CONF_SECRET]) == 43
+    assert result["data"][CONF_SLUG] == expected_slug
     assert result["options"] == {
         CONF_CALENDARS: [FAMILY, WORK],
-        CONF_SLUG: expected_slug,
         CONF_PAST_DAYS: 3,
         CONF_FUTURE_DAYS: 60,
         CONF_EVENT_TYPES: "all",
@@ -85,7 +85,7 @@ async def test_user_flow(
         CONF_PRIVATE: False,
     }
     entry = result["result"]
-    assert entry.minor_version == 5
+    assert entry.minor_version == 6
 
 
 @pytest.mark.usefixtures("loaded_entry")
@@ -109,7 +109,7 @@ async def test_options_flow(
     hass_client_no_auth: ClientSessionGenerator,
     loaded_entry: MockConfigEntry,
 ) -> None:
-    """The options show the feed URL and change the feed."""
+    """The options show the feed URL and change the feed, but not its link."""
     hass.config.external_url = "https://example.com"
     result = await hass.config_entries.options.async_init(loaded_entry.entry_id)
     assert result["type"] is FlowResultType.FORM
@@ -121,29 +121,21 @@ async def test_options_flow(
     assert suggested[CONF_FEED_URL] == f"https://example.com{FEED_URL}"
     assert suggested[CONF_WEBCAL_URL] == f"webcal://example.com{FEED_URL}"
     assert suggested[CONF_CALENDARS] == [FAMILY, WORK]
-    assert suggested[CONF_SLUG] == "family"
     assert suggested[CONF_PRIVATE] is False
+    assert CONF_SLUG not in suggested
 
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
-        {CONF_CALENDARS: [], CONF_SLUG: "x", CONF_PAST_DAYS: 1, CONF_FUTURE_DAYS: 2},
+        {CONF_CALENDARS: [], CONF_PAST_DAYS: 1, CONF_FUTURE_DAYS: 2},
     )
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {CONF_CALENDARS: "no_selection"}
 
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
-        {CONF_CALENDARS: [WORK], CONF_SLUG: "", CONF_PAST_DAYS: 1, CONF_FUTURE_DAYS: 2},
-    )
-    assert result["type"] is FlowResultType.FORM
-    assert result["errors"] == {CONF_SLUG: "no_slug"}
-
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"],
         {
             CONF_FEED_URL: "https://example.com/changed",
             CONF_CALENDARS: [WORK],
-            CONF_SLUG: "Werk Agenda",
             CONF_PAST_DAYS: 1,
             CONF_FUTURE_DAYS: 2,
             CONF_EVENT_TYPES: "all_day",
@@ -157,7 +149,6 @@ async def test_options_flow(
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert loaded_entry.options == {
         CONF_CALENDARS: [WORK],
-        CONF_SLUG: "werk-agenda",
         CONF_PAST_DAYS: 1,
         CONF_FUTURE_DAYS: 2,
         CONF_EVENT_TYPES: "all_day",
@@ -165,12 +156,10 @@ async def test_options_flow(
         CONF_SHOW_CALENDAR: True,
         CONF_PRIVATE: True,
     }
-    assert loaded_entry.data == {CONF_SECRET: SECRET}
-    # Only the new link name leads to the feed.
+    assert loaded_entry.data == {CONF_SECRET: SECRET, CONF_SLUG: "family"}
+    # Calendar apps keep their link.
     client = await hass_client_no_auth()
-    assert (await client.get(FEED_URL)).status == HTTPStatus.NOT_FOUND
-    new_url = f"/ical/{SECRET}/werk-agenda.ics"
-    assert (await client.get(new_url)).status == HTTPStatus.OK
+    assert (await client.get(FEED_URL)).status == HTTPStatus.OK
 
 
 async def test_reconfigure_replaces_secret(

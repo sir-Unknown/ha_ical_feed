@@ -2,6 +2,14 @@
 
 The release notes of each version. Home Assistant shows them in the update of the integration, under **Settings → Updates**.
 
+## 0.5.0
+
+Requires Home Assistant 2026.12.2 or newer.
+
+### What changes for you
+
+- The name at the end of the feed link is fixed when you create the feed; you can no longer change it in the options. Your current link keeps working.
+
 ## 0.4.0
 
 Requires Home Assistant 2026.12.2 or newer.

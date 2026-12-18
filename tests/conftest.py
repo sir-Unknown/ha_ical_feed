@@ -213,10 +213,9 @@ def config_entry() -> MockConfigEntry:
     return MockConfigEntry(
         domain=DOMAIN,
         title="Family, Work",
-        data={CONF_SECRET: SECRET},
+        data={CONF_SECRET: SECRET, CONF_SLUG: "family"},
         options={
             CONF_CALENDARS: [FAMILY, WORK],
-            CONF_SLUG: "family",
             CONF_PAST_DAYS: 7,
             CONF_FUTURE_DAYS: 30,
             CONF_EVENT_TYPES: "all",
@@ -225,7 +224,7 @@ def config_entry() -> MockConfigEntry:
             CONF_PRIVATE: False,
         },
         version=1,
-        minor_version=5,
+        minor_version=6,
     )
 
 

@@ -106,9 +106,7 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ICalFeedConfigEntry) -
     if entry.minor_version < 3:
         # Keep the URL that calendar apps subscribed to.
         hass.config_entries.async_update_entry(
-            entry,
-            options={**entry.options, CONF_SLUG: LEGACY_SLUG},
-            minor_version=3,
+            entry, data={**entry.data, CONF_SLUG: LEGACY_SLUG}, minor_version=3
         )
     if entry.minor_version < 4:
         hass.config_entries.async_update_entry(
@@ -129,6 +127,15 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ICalFeedConfigEntry) -
                 CONF_SKIP_TENTATIVE: False,
             },
             minor_version=5,
+        )
+    if entry.minor_version < 6:
+        # The link name can no longer change, so it moved to the entry data.
+        options = dict(entry.options)
+        data = dict(entry.data)
+        if CONF_SLUG in options:
+            data[CONF_SLUG] = options.pop(CONF_SLUG)
+        hass.config_entries.async_update_entry(
+            entry, data=data, options=options, minor_version=6
         )
 
 

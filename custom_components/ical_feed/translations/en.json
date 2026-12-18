@@ -12,7 +12,7 @@
         },
         "data_description": {
           "calendars": "The events of all these calendars appear in the feed.",
-          "slug": "The file name at the end of the feed link, like `family` in `…/family.ics`. Leave empty to name it after the calendars.",
+          "slug": "The file name at the end of the feed link, like `family` in `…/family.ics`. You cannot change it later. Leave empty to name it after the calendars.",
           "past_days": "How many days before today the feed includes (0-365).",
           "future_days": "How many days after today the feed includes (0-365)."
         }
@@ -40,7 +40,6 @@
           "feed_url": "Feed link",
           "webcal_url": "Subscription link",
           "calendars": "Calendars",
-          "slug": "Link name",
           "past_days": "Days in the past",
           "future_days": "Days in the future",
           "event_types": "Events",
@@ -52,7 +51,6 @@
           "feed_url": "Subscribe to this link in your calendar app. Anyone with the link can read the feed.",
           "webcal_url": "Opens the subscription directly in calendar apps like Apple Calendar and Outlook.",
           "calendars": "The events of all these calendars appear in the feed.",
-          "slug": "The file name at the end of the feed link. Changing it changes the link, so you need to subscribe to the new link in your calendar apps.",
           "past_days": "How many days before today the feed includes (0-365).",
           "future_days": "How many days after today the feed includes (0-365).",
           "event_types": "Which events the feed includes. For example, only all-day events for a feed of birthdays and holidays.",
@@ -63,8 +61,7 @@
       }
     },
     "error": {
-      "no_selection": "Select at least one calendar.",
-      "no_slug": "Enter a name for the link."
+      "no_selection": "Select at least one calendar."
     }
   },
   "issues": {

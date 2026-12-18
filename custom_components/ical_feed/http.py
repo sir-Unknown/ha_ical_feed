@@ -58,7 +58,7 @@ class ICalFeedView(HomeAssistantView):
             # Guessing secrets counts toward the IP ban of Home Assistant.
             await process_wrong_login(request)
             raise web.HTTPNotFound
-        if feed != entry.options[CONF_SLUG]:
+        if feed != entry.data[CONF_SLUG]:
             raise web.HTTPNotFound
 
         data = entry.runtime_data

@@ -12,7 +12,7 @@
         },
         "data_description": {
           "calendars": "De afspraken van al deze kalenders komen in de feed.",
-          "slug": "De bestandsnaam aan het eind van de feed-link, zoals `gezin` in `…/gezin.ics`. Laat leeg om de namen van de kalenders te gebruiken.",
+          "slug": "De bestandsnaam aan het eind van de feed-link, zoals `gezin` in `…/gezin.ics`. Je kunt die later niet meer wijzigen. Laat leeg om de namen van de kalenders te gebruiken.",
           "past_days": "Hoeveel dagen vóór vandaag de feed bevat (0-365).",
           "future_days": "Hoeveel dagen na vandaag de feed bevat (0-365)."
         }
@@ -40,7 +40,6 @@
           "feed_url": "Feed-link",
           "webcal_url": "Abonnementslink",
           "calendars": "Kalenders",
-          "slug": "Naam in de link",
           "past_days": "Dagen terug",
           "future_days": "Dagen vooruit",
           "event_types": "Afspraken",
@@ -52,7 +51,6 @@
           "feed_url": "Abonneer je kalender-app op deze link. Iedereen met de link kan de feed lezen.",
           "webcal_url": "Opent het abonnement direct in agenda-apps zoals Apple Agenda en Outlook.",
           "calendars": "De afspraken van al deze kalenders komen in de feed.",
-          "slug": "De bestandsnaam aan het eind van de feed-link. Als je die wijzigt, verandert de link en moet je je kalender-apps op de nieuwe link abonneren.",
           "past_days": "Hoeveel dagen vóór vandaag de feed bevat (0-365).",
           "future_days": "Hoeveel dagen na vandaag de feed bevat (0-365).",
           "event_types": "Welke afspraken de feed bevat. Bijvoorbeeld alleen hele-dag-afspraken voor een feed met verjaardagen en feestdagen.",
@@ -63,8 +61,7 @@
       }
     },
     "error": {
-      "no_selection": "Selecteer minstens één kalender.",
-      "no_slug": "Vul een naam voor de link in."
+      "no_selection": "Selecteer minstens één kalender."
     }
   },
   "issues": {

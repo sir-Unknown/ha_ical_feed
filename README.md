@@ -66,7 +66,7 @@ Requires Home Assistant 2026.12.2 or newer.
 | Parameter | Description |
 | --- | --- |
 | Calendars | The calendar entities whose events appear in the feed. |
-| Link name | The file name at the end of the feed link, like `family` in `…/family.ics`. Leave empty to name it after the calendars. |
+| Link name | The file name at the end of the feed link, like `family` in `…/family.ics`. Leave empty to name it after the calendars. You cannot change it later, so calendar apps keep a working link. |
 | Days in the past | How many days before today the feed includes (0-365, default 7). |
 | Days in the future | How many days after today the feed includes (0-365, default 30). |
 
@@ -82,7 +82,7 @@ Select **Configure** on the feed to:
 | --- | --- |
 | Feed link | The link to subscribe to (read-only). |
 | Subscription link | The same link with `webcal://`, which opens the subscription directly in Apple Calendar and Outlook (read-only). |
-| Calendars, link name, days | As in the setup. A new link name changes the link, so subscribe to the new link in your calendar apps. |
+| Calendars, days | As in the setup. |
 | Events | All events, only events with a time, or only all-day events, for example for a feed of birthdays and holidays. |
 | Leave out tentative events | Leaves out events that are not confirmed yet. |
 | Show calendar name in titles | Puts the calendar name before each title, like `[Work] Planning`. |
@@ -211,7 +211,7 @@ Werkt met Home Assistant 2026.12.2 of nieuwer.
 | Instelling | Uitleg |
 | --- | --- |
 | Kalenders | De kalenderentiteiten waarvan de afspraken in de feed komen. |
-| Naam in de link | De bestandsnaam aan het eind van de feed-link, zoals `gezin` in `…/gezin.ics`. Laat leeg om de namen van de kalenders te gebruiken. |
+| Naam in de link | De bestandsnaam aan het eind van de feed-link, zoals `gezin` in `…/gezin.ics`. Laat leeg om de namen van de kalenders te gebruiken. Je kunt die later niet meer wijzigen, zodat agenda-apps een werkende link houden. |
 | Dagen terug | Hoeveel dagen vóór vandaag de feed bevat (0-365, standaard 7). |
 | Dagen vooruit | Hoeveel dagen na vandaag de feed bevat (0-365, standaard 30). |
 
@@ -225,7 +225,7 @@ Kies **Configureren** bij de feed:
 | --- | --- |
 | Feed-link | De link om je op te abonneren (alleen-lezen). |
 | Abonnementslink | Dezelfde link met `webcal://`, die het abonnement direct opent in Apple Agenda en Outlook (alleen-lezen). |
-| Kalenders, naam, dagen | Zoals bij de configuratie. Een nieuwe naam verandert de link, dus abonneer je agenda-apps daarna op de nieuwe link. |
+| Kalenders, dagen | Zoals bij de configuratie. |
 | Afspraken | Alle afspraken, alleen afspraken met een tijd, of alleen hele-dag-afspraken, bijvoorbeeld voor een feed met verjaardagen en feestdagen. |
 | Voorlopige afspraken weglaten | Laat afspraken weg die nog niet bevestigd zijn. |
 | Kalendernaam in titels | Zet de kalendernaam vóór elke titel, zoals `[Werk] Planning`. |

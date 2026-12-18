@@ -82,7 +82,6 @@ OPTIONS_SCHEMA = probatio.Schema(
             TextSelectorConfig(read_only=True)
         ),
         probatio.Required(CONF_CALENDARS): _CALENDARS_SELECTOR,
-        probatio.Required(CONF_SLUG): TextSelector(),
         **_WINDOW_FIELDS,
         probatio.Required(CONF_EVENT_TYPES, default=EventTypes.ALL): SelectSelector(
             SelectSelectorConfig(
@@ -102,7 +101,7 @@ class ICalFeedConfigFlow(ConfigFlow, domain=DOMAIN):
     """Create an iCal feed."""
 
     VERSION = 1
-    MINOR_VERSION = 5
+    MINOR_VERSION = 6
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -121,10 +120,13 @@ class ICalFeedConfigFlow(ConfigFlow, domain=DOMAIN):
                 title = _feed_title(self.hass, calendars)
                 return self.async_create_entry(
                     title=title,
-                    data={CONF_SECRET: generate_secret()},
+                    # The link never changes, so it is part of the entry data.
+                    data={
+                        CONF_SECRET: generate_secret(),
+                        CONF_SLUG: _slug(user_input.get(CONF_SLUG) or title),
+                    },
                     options={
                         CONF_CALENDARS: calendars,
-                        CONF_SLUG: _slug(user_input.get(CONF_SLUG) or title),
                         CONF_PAST_DAYS: user_input[CONF_PAST_DAYS],
                         CONF_FUTURE_DAYS: user_input[CONF_FUTURE_DAYS],
                         CONF_EVENT_TYPES: EventTypes.ALL,
@@ -174,16 +176,12 @@ class ICalFeedOptionsFlow(OptionsFlowWithReload):
         """Manage the feed options."""
         errors: dict[str, str] = {}
         if user_input is not None:
-            slug = _slug(user_input[CONF_SLUG])
             if not user_input[CONF_CALENDARS]:
                 errors[CONF_CALENDARS] = "no_selection"
-            elif not slug:
-                errors[CONF_SLUG] = "no_slug"
             else:
                 return self.async_create_entry(
                     data={
                         CONF_CALENDARS: sorted(user_input[CONF_CALENDARS]),
-                        CONF_SLUG: slug,
                         CONF_PAST_DAYS: user_input[CONF_PAST_DAYS],
                         CONF_FUTURE_DAYS: user_input[CONF_FUTURE_DAYS],
                         CONF_EVENT_TYPES: user_input[CONF_EVENT_TYPES],

@@ -35,10 +35,9 @@ async def test_diagnostics(
     )
 
     assert diagnostics == {
-        "data": {"secret": "**REDACTED**"},
+        "data": {"secret": "**REDACTED**", "slug": "family"},
         "options": {
             "calendars": ["calendar.gone"],
-            "slug": "family",
             "past_days": 7,
             "future_days": 30,
             "event_types": "all",

@@ -18,8 +18,9 @@ def generate_secret() -> str:
 
 def build_feed_url(hass: HomeAssistant, entry: ConfigEntry) -> str:
     """Return the URL of a feed, preferably the external one."""
-    secret = entry.data[CONF_SECRET]
-    path = f"{FEED_PATH}/{secret}/{entry.options[CONF_SLUG]}{ICAL_EXTENSION}"
+    path = (
+        f"{FEED_PATH}/{entry.data[CONF_SECRET]}/{entry.data[CONF_SLUG]}{ICAL_EXTENSION}"
+    )
     try:
         base_url = get_url(hass, allow_ip=True, prefer_external=True)
     except NoURLAvailableError:
