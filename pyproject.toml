@@ -1,6 +1,6 @@
 [project]
 name = "ha-ical-feed"
-version = "0.3.0"
+version = "0.4.0"
 description = "Home Assistant integration that serves calendars as a read-only ICS feed"
 readme = "README.md"
 license = "MIT"
@@ -13,6 +13,7 @@ dev = [
     "pytest-homeassistant==2026.12.2",
     "ical>=9.0",
     "mypy>=1.15",
+    "pre-commit>=4.0",
     "pytest-cov>=6.0",
     "ruff>=0.11",
     "types-python-dateutil",

@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   hacs:
-    name: HACS
+    name: Marketplace (HACS action)
     runs-on: ubuntu-latest
     steps:
       - uses: hacs/action@22.5.0
