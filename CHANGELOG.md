@@ -2,6 +2,14 @@
 
 The release notes of each version. Home Assistant shows them in the update of the integration, under **Settings → Updates**.
 
+## 0.4.2
+
+Requires Home Assistant 2026.12.2 or newer.
+
+### Improved
+
+- The description of the integration in the Marketplace is shorter and easier to read.
+
 ## 0.4.1
 
 Requires Home Assistant 2026.12.2 or newer.

@@ -1,6 +1,6 @@
 [project]
 name = "ha-ical-feed"
-version = "0.4.1"
+version = "0.4.2"
 description = "Home Assistant integration that serves calendars as a read-only ICS feed"
 readme = "README.md"
 license = "MIT"
