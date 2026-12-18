@@ -143,31 +143,6 @@ Each feed has a device with a **Last request** sensor: when a calendar app last 
 - Download the diagnostics of the feed from its menu. They show the link with a masked secret, when the feed was last requested, and by which app.
 - If a calendar of the feed is removed or disabled, a repair issue appears in **Settings → System → Repairs**. Select it to choose other calendars.
 
-### Removal
-
-1. Open **Settings → Devices & services → iCal feed**.
-2. Select the menu of the feed, then **Delete**. The feed link answers `410 Gone` from then on.
-3. To remove the integration completely, remove it in **Settings → Marketplace** (or delete `custom_components/ical_feed`) and restart Home Assistant.
-
-### Development
-
-```bash
-uv sync
-uv run pytest --cov=custom_components.ical_feed
-uv run ruff check . && uv run ruff format --check .
-uv run mypy
-```
-
-Run `uv run pre-commit install` once to run ruff and mypy before every commit.
-
-GitHub Actions run the same checks on every push, together with hassfest and the Marketplace validation, and every week against the newest Home Assistant beta.
-
-To publish a release:
-
-1. Set `version` in `manifest.json`, and `homeassistant` in `hacs.json` when the release needs a newer Home Assistant.
-2. Add a section for the version to `CHANGELOG.md`. It becomes the release notes that users read under **Settings → Updates**; put what users have to do first.
-3. Push a tag like `v0.4.0`. A tag like `v0.5.0b1` becomes a pre-release, which only reaches users who turned on pre-releases.
-
 ---
 
 ## Nederlands
@@ -268,7 +243,3 @@ Elke feed heeft een apparaat met de sensor **Laatst opgehaald**: wanneer een age
 - Een melding over een mislukte login betekent dat iemand de feed met een verkeerd geheim opvroeg, bijvoorbeeld een agenda-app met een verouderde link.
 - De diagnostiek van de feed toont de link met gemaskeerd geheim, wanneer de feed voor het laatst is opgehaald en door welke app.
 - Wordt een kalender verwijderd of uitgeschakeld, dan verschijnt een reparatie-item onder **Instellingen → Systeem → Reparaties**.
-
-### Verwijderen
-
-Kies in het menu van de feed **Verwijderen**; de link antwoordt daarna `410 Gone`. Verwijder daarna eventueel de integratie onder **Instellingen → Marketplace** en herstart Home Assistant.
