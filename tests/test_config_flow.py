@@ -16,8 +16,11 @@ from custom_components.ical_feed.const import (
     CONF_FEED_URL,
     CONF_FUTURE_DAYS,
     CONF_PAST_DAYS,
+    CONF_PRIVATE,
     CONF_SECRET,
+    CONF_SHOW_CALENDAR,
     CONF_SLUG,
+    CONF_WEBCAL_URL,
     DOMAIN,
 )
 
@@ -74,9 +77,11 @@ async def test_user_flow(
         CONF_SLUG: expected_slug,
         CONF_PAST_DAYS: 3,
         CONF_FUTURE_DAYS: 60,
+        CONF_SHOW_CALENDAR: False,
+        CONF_PRIVATE: False,
     }
     entry = result["result"]
-    assert entry.minor_version == 3
+    assert entry.minor_version == 4
 
 
 @pytest.mark.usefixtures("loaded_entry")
@@ -110,8 +115,10 @@ async def test_options_flow(
         for key in result["data_schema"].schema
     }
     assert suggested[CONF_FEED_URL] == f"https://example.com{FEED_URL}"
+    assert suggested[CONF_WEBCAL_URL] == f"webcal://example.com{FEED_URL}"
     assert suggested[CONF_CALENDARS] == [FAMILY, WORK]
     assert suggested[CONF_SLUG] == "family"
+    assert suggested[CONF_PRIVATE] is False
 
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
@@ -135,6 +142,8 @@ async def test_options_flow(
             CONF_SLUG: "Werk Agenda",
             CONF_PAST_DAYS: 1,
             CONF_FUTURE_DAYS: 2,
+            CONF_SHOW_CALENDAR: True,
+            CONF_PRIVATE: True,
         },
     )
     await hass.async_block_till_done()
@@ -145,6 +154,8 @@ async def test_options_flow(
         CONF_SLUG: "werk-agenda",
         CONF_PAST_DAYS: 1,
         CONF_FUTURE_DAYS: 2,
+        CONF_SHOW_CALENDAR: True,
+        CONF_PRIVATE: True,
     }
     assert loaded_entry.data == {CONF_SECRET: SECRET}
     # Only the new link name leads to the feed.
@@ -172,6 +183,6 @@ async def test_reconfigure_replaces_secret(
     new_secret = loaded_entry.data[CONF_SECRET]
     assert new_secret != SECRET
     client = await hass_client_no_auth()
-    assert (await client.get(FEED_URL)).status == HTTPStatus.NOT_FOUND
+    assert (await client.get(FEED_URL)).status == HTTPStatus.GONE
     new_url = f"/ical/{new_secret}/family.ics"
     assert (await client.get(new_url)).status == HTTPStatus.OK

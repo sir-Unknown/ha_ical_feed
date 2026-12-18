@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 import pytest
 from freezegun.api import FrozenDateTimeFactory
@@ -23,7 +23,9 @@ from custom_components.ical_feed.const import (
     CONF_CALENDARS,
     CONF_FUTURE_DAYS,
     CONF_PAST_DAYS,
+    CONF_PRIVATE,
     CONF_SECRET,
+    CONF_SHOW_CALENDAR,
     CONF_SLUG,
     DOMAIN,
 )
@@ -129,6 +131,32 @@ def work() -> MockCalendar:
     )
 
 
+def swimming() -> list[CalendarEvent]:
+    """Return a weekly series, as calendars return it: one event per week.
+
+    One week is cancelled and one moved to a later hour; the series crosses
+    the start of daylight saving time on 28 March 2027.
+    """
+    events = []
+    day = date(2026, 11, 2)
+    while day < date(2027, 7, 1):
+        if day != date(2026, 12, 28):
+            hour = 19 if day == date(2027, 1, 4) else 18
+            events.append(
+                CalendarEvent(
+                    start=local(day.year, day.month, day.day, hour, 0),
+                    end=local(day.year, day.month, day.day, hour, 45),
+                    summary="Swimming",
+                    location="Pool",
+                    uid="swim",
+                    recurrence_id=f"{day:%Y%m%d}T180000",
+                    rrule="FREQ=WEEKLY;BYDAY=MO;COUNT=100",
+                )
+            )
+        day += timedelta(weeks=1)
+    return events
+
+
 @pytest.fixture
 def family() -> MockCalendar:
     """Return a calendar without unique ID, so only with a state."""
@@ -149,6 +177,7 @@ def family() -> MockCalendar:
                 summary="Planning, Q1; budget",
                 uid="meeting-1",
             ),
+            *swimming(),
         ],
     )
 
@@ -188,9 +217,11 @@ def config_entry() -> MockConfigEntry:
             CONF_SLUG: "family",
             CONF_PAST_DAYS: 7,
             CONF_FUTURE_DAYS: 30,
+            CONF_SHOW_CALENDAR: False,
+            CONF_PRIVATE: False,
         },
         version=1,
-        minor_version=3,
+        minor_version=4,
     )
 
 

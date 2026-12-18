@@ -6,7 +6,11 @@ import pytest
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.ical_feed.util import build_feed_url, mask_feed_url
+from custom_components.ical_feed.util import (
+    build_feed_url,
+    build_webcal_url,
+    mask_feed_url,
+)
 
 from .conftest import FEED_URL
 
@@ -35,6 +39,23 @@ def test_build_feed_url(
     hass.config.external_url = external_url
 
     assert build_feed_url(hass, config_entry) == expected
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        ("https://example.com/ical/a/b.ics", "webcal://example.com/ical/a/b.ics"),
+        (
+            "http://192.168.1.2:8123/ical/a/b.ics",
+            "webcal://192.168.1.2:8123/ical/a/b.ics",
+        ),
+        # Without a URL of Home Assistant, there is no link to open.
+        ("/ical/a/b.ics", None),
+    ],
+)
+def test_build_webcal_url(url: str, expected: str | None) -> None:
+    """The subscription link is the feed URL with the webcal scheme."""
+    assert build_webcal_url(url) == expected
 
 
 @pytest.mark.parametrize(

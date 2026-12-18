@@ -1,6 +1,7 @@
 {
   "domain": "ical_feed",
   "name": "iCal Feed",
+  "categories": ["productivity_information.calendars_todos"],
   "codeowners": ["@sir-Unknown"],
   "config_flow": true,
   "dependencies": ["calendar", "http"],
@@ -10,5 +11,5 @@
   "issue_tracker": "https://github.com/sir-Unknown/ha_ical_feed/issues",
   "loggers": ["custom_components.ical_feed"],
   "requirements": [],
-  "version": "0.2.0"
+  "version": "0.3.0"
 }

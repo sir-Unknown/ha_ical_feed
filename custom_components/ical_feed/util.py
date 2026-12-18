@@ -27,6 +27,14 @@ def build_feed_url(hass: HomeAssistant, entry: ConfigEntry) -> str:
     return f"{base_url}{path}"
 
 
+def build_webcal_url(url: str) -> str | None:
+    """Return the link that opens a subscription in calendar apps."""
+    for scheme in ("https://", "http://"):
+        if url.startswith(scheme):
+            return f"webcal://{url.removeprefix(scheme)}"
+    return None
+
+
 def mask_feed_url(url: str) -> str:
     """Hide all but the edges of the secret in a feed URL."""
     prefix, marker, remainder = url.partition(f"{FEED_PATH}/")

@@ -11,13 +11,18 @@ from pytest_homeassistant.typing import ClientSessionGenerator
 
 from custom_components.ical_feed.const import CONF_CALENDARS
 
+from .conftest import FEED_URL
+
 
 async def test_diagnostics(
     hass: HomeAssistant,
     hass_client: ClientSessionGenerator,
+    hass_client_no_auth: ClientSessionGenerator,
     loaded_entry: MockConfigEntry,
 ) -> None:
-    """Diagnostics hide the secret."""
+    """Diagnostics hide the secret and show when the feed was requested."""
+    feed_client = await hass_client_no_auth()
+    await feed_client.get(FEED_URL, headers={"User-Agent": "Calendar/1.0"})
     hass.config.external_url = "https://example.com"
     hass.config_entries.async_update_entry(
         loaded_entry,
@@ -36,8 +41,12 @@ async def test_diagnostics(
             "slug": "family",
             "past_days": 7,
             "future_days": 30,
+            "show_calendar_name": False,
+            "private": False,
         },
         "feed_url": "https://example.com/ical/Ab3d…f6hI/family.ics",
         "calendars": {"calendar.gone": None},
         "unavailable_calendars": ["calendar.gone"],
+        "last_request": "2026-12-18T12:00:00+00:00",
+        "last_user_agent": "Calendar/1.0",
     }

@@ -25,6 +25,9 @@ class ICalFeedData:
     cache: FeedCache | None = None
     # Calendars whose last fetch failed, so their recovery is logged once.
     unavailable: set[str] = field(default_factory=set)
+    # Shows in the diagnostics whether calendar apps poll the feed.
+    last_request: datetime | None = None
+    last_user_agent: str | None = None
 
 
 type ICalFeedConfigEntry = ConfigEntry[ICalFeedData]

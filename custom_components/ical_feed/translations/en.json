@@ -38,17 +38,23 @@
         "description": "Copy the feed link, choose the calendars, and adjust the time window. To replace the link, select **Reconfigure** in the menu of the feed.",
         "data": {
           "feed_url": "Feed link",
+          "webcal_url": "Subscription link",
           "calendars": "Calendars",
           "slug": "Link name",
           "past_days": "Days in the past",
-          "future_days": "Days in the future"
+          "future_days": "Days in the future",
+          "show_calendar_name": "Show calendar name in titles",
+          "private": "Only show busy times"
         },
         "data_description": {
           "feed_url": "Subscribe to this link in your calendar app. Anyone with the link can read the feed.",
+          "webcal_url": "Opens the subscription directly in calendar apps like Apple Calendar and Outlook.",
           "calendars": "The events of all these calendars appear in the feed.",
           "slug": "The file name at the end of the feed link. Changing it changes the link, so you need to subscribe to the new link in your calendar apps.",
           "past_days": "How many days before today the feed includes (0-365).",
-          "future_days": "How many days after today the feed includes (0-365)."
+          "future_days": "How many days after today the feed includes (0-365).",
+          "show_calendar_name": "Puts the calendar name before each title, like `[Work] Planning`, so you can see where an event comes from.",
+          "private": "Hides titles, descriptions, and locations. Each event shows the name of its calendar instead. Useful when you share the feed with someone who only needs to see when you are available."
         }
       }
     },
@@ -60,7 +66,6 @@
   "issues": {
     "missing_calendar": {
       "title": "Calendars of {entry} are missing",
-      "description": "Home Assistant cannot find these calendars of the feed {entry}: {calendars}. Their integration may have been removed, or the calendar entity was disabled.\n\nThe feed does not include events from these calendars.\n\nTo fix this, select **Submit**, choose the calendars the feed should include, and confirm.",
       "fix_flow": {
         "abort": {
           "unknown_entry": "The feed no longer exists."
@@ -71,7 +76,7 @@
         "step": {
           "calendars": {
             "title": "Choose calendars",
-            "description": "Choose the calendars of the feed {entry}.\n\nMissing calendars: {calendars}.",
+            "description": "Home Assistant cannot find these calendars of the feed {entry}: {calendars}. Their integration may have been removed, or the calendar entity was disabled. The feed does not include events from these calendars.\n\nChoose the calendars the feed should include, and select **Submit**.",
             "data": {
               "calendars": "Calendars"
             }

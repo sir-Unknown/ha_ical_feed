@@ -38,17 +38,23 @@
         "description": "Kopieer de feed-link, kies de kalenders en pas het tijdvenster aan. Wil je de link vervangen, kies dan **Opnieuw configureren** in het menu van de feed.",
         "data": {
           "feed_url": "Feed-link",
+          "webcal_url": "Abonnementslink",
           "calendars": "Kalenders",
           "slug": "Naam in de link",
           "past_days": "Dagen terug",
-          "future_days": "Dagen vooruit"
+          "future_days": "Dagen vooruit",
+          "show_calendar_name": "Kalendernaam in titels",
+          "private": "Alleen bezette tijden tonen"
         },
         "data_description": {
           "feed_url": "Abonneer je kalender-app op deze link. Iedereen met de link kan de feed lezen.",
+          "webcal_url": "Opent het abonnement direct in agenda-apps zoals Apple Agenda en Outlook.",
           "calendars": "De afspraken van al deze kalenders komen in de feed.",
           "slug": "De bestandsnaam aan het eind van de feed-link. Als je die wijzigt, verandert de link en moet je je kalender-apps op de nieuwe link abonneren.",
           "past_days": "Hoeveel dagen vóór vandaag de feed bevat (0-365).",
-          "future_days": "Hoeveel dagen na vandaag de feed bevat (0-365)."
+          "future_days": "Hoeveel dagen na vandaag de feed bevat (0-365).",
+          "show_calendar_name": "Zet de naam van de kalender vóór elke titel, zoals `[Werk] Planning`, zodat je ziet waar een afspraak vandaan komt.",
+          "private": "Verbergt titels, omschrijvingen en locaties. Elke afspraak toont in plaats daarvan de naam van zijn kalender. Handig als je de feed deelt met iemand die alleen hoeft te zien wanneer je beschikbaar bent."
         }
       }
     },
@@ -60,7 +66,6 @@
   "issues": {
     "missing_calendar": {
       "title": "Kalenders van {entry} ontbreken",
-      "description": "Home Assistant kan deze kalenders van de feed {entry} niet vinden: {calendars}. Mogelijk is hun integratie verwijderd of is de kalenderentiteit uitgeschakeld.\n\nDe feed bevat geen afspraken uit deze kalenders.\n\nLos dit op door **Verzenden** te kiezen, de kalenders voor de feed te selecteren en te bevestigen.",
       "fix_flow": {
         "abort": {
           "unknown_entry": "De feed bestaat niet meer."
@@ -71,7 +76,7 @@
         "step": {
           "calendars": {
             "title": "Kalenders kiezen",
-            "description": "Kies de kalenders van de feed {entry}.\n\nOntbrekende kalenders: {calendars}.",
+            "description": "Home Assistant kan deze kalenders van de feed {entry} niet vinden: {calendars}. Mogelijk is hun integratie verwijderd of is de kalenderentiteit uitgeschakeld. De feed bevat geen afspraken uit deze kalenders.\n\nKies de kalenders voor de feed en kies **Verzenden**.",
             "data": {
               "calendars": "Kalenders"
             }

@@ -13,7 +13,9 @@ from custom_components.ical_feed.const import (
     CONF_CALENDARS,
     CONF_FUTURE_DAYS,
     CONF_PAST_DAYS,
+    CONF_PRIVATE,
     CONF_SECRET,
+    CONF_SHOW_CALENDAR,
     CONF_SLUG,
     DOMAIN,
 )
@@ -49,7 +51,7 @@ async def test_migrate_settings_to_options(hass: HomeAssistant) -> None:
     await hass.config_entries.async_setup(entry.entry_id)
 
     assert entry.state is ConfigEntryState.LOADED
-    assert entry.minor_version == 3
+    assert entry.minor_version == 4
     assert entry.data == {CONF_SECRET: SECRET}
     # The feed keeps the link calendar apps subscribed to.
     assert entry.options == {
@@ -57,6 +59,8 @@ async def test_migrate_settings_to_options(hass: HomeAssistant) -> None:
         CONF_SLUG: "feed",
         CONF_PAST_DAYS: 2,
         CONF_FUTURE_DAYS: 5,
+        CONF_SHOW_CALENDAR: False,
+        CONF_PRIVATE: False,
     }
 
 

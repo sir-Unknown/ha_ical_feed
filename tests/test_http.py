@@ -2,20 +2,23 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
 from datetime import timedelta
 from http import HTTPStatus
+from typing import Any
 
 import pytest
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.components.calendar import CalendarEvent
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
-from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 from pytest_homeassistant.typing import ClientSessionGenerator
 
 from custom_components.ical_feed.const import CONF_CALENDARS, CONF_PAST_DAYS
 from custom_components.ical_feed.http import CACHE_TTL
+from custom_components.ical_feed.store import RetiredSecrets
 
 from .conftest import FEED_URL, SECRET, WORK, MockCalendar, local
 
@@ -26,6 +29,28 @@ EXPECTED_FEED = (
     "CALSCALE:GREGORIAN\r\n"
     "X-WR-CALNAME:Family\\, Work\r\n"
     "X-WR-TIMEZONE:Europe/Amsterdam\r\n"
+    "REFRESH-INTERVAL;VALUE=DURATION:PT15M\r\n"
+    "X-PUBLISHED-TTL:PT15M\r\n"
+    "BEGIN:VTIMEZONE\r\n"
+    "TZID:Europe/Amsterdam\r\n"
+    "BEGIN:STANDARD\r\n"
+    "DTSTART:20261210T130000\r\n"
+    "TZOFFSETFROM:+0100\r\n"
+    "TZOFFSETTO:+0100\r\n"
+    "TZNAME:CET\r\n"
+    "END:STANDARD\r\n"
+    "END:VTIMEZONE\r\n"
+    "BEGIN:VEVENT\r\n"
+    "UID:swim\r\n"
+    "DTSTAMP:20261218T120000Z\r\n"
+    "DTSTART;TZID=Europe/Amsterdam:20261214T180000\r\n"
+    "DTEND;TZID=Europe/Amsterdam:20261214T184500\r\n"
+    "RRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20270111T170000Z\r\n"
+    "EXDATE;TZID=Europe/Amsterdam:20261228T180000\r\n"
+    "EXDATE;TZID=Europe/Amsterdam:20270104T180000\r\n"
+    "SUMMARY:Swimming\r\n"
+    "LOCATION:Pool\r\n"
+    "END:VEVENT\r\n"
     "BEGIN:VEVENT\r\n"
     "UID:meeting-1\r\n"
     "DTSTAMP:20261218T120000Z\r\n"
@@ -62,6 +87,14 @@ EXPECTED_FEED = (
     "DTSTART;VALUE=DATE:20261224\r\n"
     "DTEND;VALUE=DATE:20261226\r\n"
     "SUMMARY:Christmas\r\n"
+    "END:VEVENT\r\n"
+    "BEGIN:VEVENT\r\n"
+    "UID:swim-20270104T180000\r\n"
+    "DTSTAMP:20261218T120000Z\r\n"
+    "DTSTART:20270104T180000Z\r\n"
+    "DTEND:20270104T184500Z\r\n"
+    "SUMMARY:Swimming\r\n"
+    "LOCATION:Pool\r\n"
     "END:VEVENT\r\n"
     "END:VCALENDAR\r\n"
 )
@@ -129,14 +162,89 @@ async def test_feed_time_window(
 )
 @pytest.mark.usefixtures("loaded_entry")
 async def test_feed_not_found(
-    hass_client_no_auth: ClientSessionGenerator, url: str
+    hass_client_no_auth: ClientSessionGenerator,
+    caplog: pytest.LogCaptureFixture,
+    url: str,
 ) -> None:
-    """Only the secret and slug of a feed lead to it."""
+    """Only the secret and slug of a feed lead to it.
+
+    A wrong secret is reported like a failed login, which counts toward the
+    IP ban of Home Assistant.
+    """
     client = await hass_client_no_auth()
 
     response = await client.get(url)
 
     assert response.status == HTTPStatus.NOT_FOUND
+    wrong_secret = SECRET not in url
+    assert ("invalid authentication" in caplog.text) is wrong_secret
+
+
+async def test_replaced_link_is_gone(
+    hass: HomeAssistant,
+    hass_client_no_auth: ClientSessionGenerator,
+    hass_storage: dict[str, Any],
+    loaded_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Old links answer 410, so calendar apps can stop polling them."""
+    result = await loaded_entry.start_reconfigure_flow(hass)
+    await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    await hass.async_block_till_done()
+    client = await hass_client_no_auth()
+
+    response = await client.get(FEED_URL)
+
+    assert response.status == HTTPStatus.GONE
+    assert "invalid authentication" not in caplog.text
+
+    # The old link stays known after a restart, without storing the secret.
+    freezer.tick(timedelta(seconds=5))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    stored = hass_storage["ical_feed.retired_secrets"]["data"]["secrets"]
+    assert stored == [hashlib.sha256(SECRET.encode()).hexdigest()]
+    retired = RetiredSecrets(hass)
+    await retired.async_load()
+    assert SECRET in retired
+
+
+async def test_deleted_feed_is_gone(
+    hass: HomeAssistant,
+    hass_client_no_auth: ClientSessionGenerator,
+    loaded_entry: MockConfigEntry,
+) -> None:
+    """The link of a deleted feed answers 410."""
+    await hass.config_entries.async_remove(loaded_entry.entry_id)
+    client = await hass_client_no_auth()
+
+    response = await client.get(FEED_URL)
+
+    assert response.status == HTTPStatus.GONE
+
+
+@pytest.mark.usefixtures("loaded_entry")
+async def test_head(hass_client_no_auth: ClientSessionGenerator) -> None:
+    """Calendar apps can check the feed without downloading it."""
+    client = await hass_client_no_auth()
+
+    response = await client.head(FEED_URL)
+
+    assert response.status == HTTPStatus.OK
+    assert response.headers["Content-Type"] == "text/calendar; charset=utf-8"
+    assert await response.read() == b""
+
+
+@pytest.mark.usefixtures("loaded_entry")
+async def test_compressed(hass_client_no_auth: ClientSessionGenerator) -> None:
+    """Clients that accept gzip get a compressed feed."""
+    client = await hass_client_no_auth()
+
+    response = await client.get(FEED_URL, headers={"Accept-Encoding": "gzip"})
+
+    assert response.headers["Content-Encoding"] == "gzip"
+    assert await response.text() == EXPECTED_FEED
 
 
 async def test_feed_unloaded(

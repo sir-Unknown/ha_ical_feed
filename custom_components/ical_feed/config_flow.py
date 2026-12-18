@@ -13,6 +13,7 @@ from homeassistant.config_entries import (
 )
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.selector import (
+    BooleanSelector,
     EntitySelector,
     EntitySelectorConfig,
     NumberSelector,
@@ -29,14 +30,18 @@ from .const import (
     CONF_FEED_URL,
     CONF_FUTURE_DAYS,
     CONF_PAST_DAYS,
+    CONF_PRIVATE,
     CONF_SECRET,
+    CONF_SHOW_CALENDAR,
     CONF_SLUG,
+    CONF_WEBCAL_URL,
     DEFAULT_FUTURE_DAYS,
     DEFAULT_PAST_DAYS,
     DOMAIN,
     MAX_DAYS,
 )
-from .util import build_feed_url, generate_secret
+from .store import DATA_RETIRED_SECRETS
+from .util import build_feed_url, build_webcal_url, generate_secret
 
 _DAYS_SELECTOR = probatio.All(
     NumberSelector(
@@ -67,9 +72,14 @@ OPTIONS_SCHEMA = probatio.Schema(
         probatio.Optional(CONF_FEED_URL): TextSelector(
             TextSelectorConfig(type=TextSelectorType.URL, read_only=True)
         ),
+        probatio.Optional(CONF_WEBCAL_URL): TextSelector(
+            TextSelectorConfig(read_only=True)
+        ),
         probatio.Required(CONF_CALENDARS): _CALENDARS_SELECTOR,
         probatio.Required(CONF_SLUG): TextSelector(),
         **_WINDOW_FIELDS,
+        probatio.Required(CONF_SHOW_CALENDAR, default=False): BooleanSelector(),
+        probatio.Required(CONF_PRIVATE, default=False): BooleanSelector(),
     }
 )
 
@@ -78,7 +88,7 @@ class ICalFeedConfigFlow(ConfigFlow, domain=DOMAIN):
     """Create an iCal feed."""
 
     VERSION = 1
-    MINOR_VERSION = 3
+    MINOR_VERSION = 4
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -103,6 +113,8 @@ class ICalFeedConfigFlow(ConfigFlow, domain=DOMAIN):
                         CONF_SLUG: _slug(user_input.get(CONF_SLUG) or title),
                         CONF_PAST_DAYS: user_input[CONF_PAST_DAYS],
                         CONF_FUTURE_DAYS: user_input[CONF_FUTURE_DAYS],
+                        CONF_SHOW_CALENDAR: False,
+                        CONF_PRIVATE: False,
                     },
                 )
 
@@ -118,6 +130,9 @@ class ICalFeedConfigFlow(ConfigFlow, domain=DOMAIN):
         """Replace the secret, so the old feed URL stops working."""
         entry = self._get_reconfigure_entry()
         if user_input is not None:
+            # A disabled feed may be the only one, with nothing set up.
+            if retired := self.hass.data.get(DATA_RETIRED_SECRETS):
+                retired.async_retire(entry.data[CONF_SECRET])
             return self.async_update_reload_and_abort(
                 entry, data_updates={CONF_SECRET: generate_secret()}
             )
@@ -155,9 +170,12 @@ class ICalFeedOptionsFlow(OptionsFlowWithReload):
                         CONF_SLUG: slug,
                         CONF_PAST_DAYS: user_input[CONF_PAST_DAYS],
                         CONF_FUTURE_DAYS: user_input[CONF_FUTURE_DAYS],
+                        CONF_SHOW_CALENDAR: user_input[CONF_SHOW_CALENDAR],
+                        CONF_PRIVATE: user_input[CONF_PRIVATE],
                     }
                 )
 
+        feed_url = build_feed_url(self.hass, self.config_entry)
         return self.async_show_form(
             step_id="init",
             data_schema=self.add_suggested_values_to_schema(
@@ -165,7 +183,8 @@ class ICalFeedOptionsFlow(OptionsFlowWithReload):
                 {
                     **self.config_entry.options,
                     **(user_input or {}),
-                    CONF_FEED_URL: build_feed_url(self.hass, self.config_entry),
+                    CONF_FEED_URL: feed_url,
+                    CONF_WEBCAL_URL: build_webcal_url(feed_url),
                 },
             ),
             errors=errors,

@@ -16,6 +16,9 @@ from .const import (
     CONF_CALENDARS,
     CONF_FUTURE_DAYS,
     CONF_PAST_DAYS,
+    CONF_PRIVATE,
+    CONF_SECRET,
+    CONF_SHOW_CALENDAR,
     CONF_SLUG,
     DEFAULT_FUTURE_DAYS,
     DEFAULT_PAST_DAYS,
@@ -24,6 +27,7 @@ from .const import (
 )
 from .http import ICalFeedView
 from .models import ICalFeedConfigEntry, ICalFeedData
+from .store import DATA_RETIRED_SECRETS, RetiredSecrets
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -32,7 +36,10 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register the feed endpoint shared by all feeds."""
-    hass.http.register_view(ICalFeedView(hass))
+    retired = RetiredSecrets(hass)
+    await retired.async_load()
+    hass.data[DATA_RETIRED_SECRETS] = retired
+    hass.http.register_view(ICalFeedView(hass, retired))
     return True
 
 
@@ -69,6 +76,13 @@ async def async_unload_entry(hass: HomeAssistant, entry: ICalFeedConfigEntry) ->
     ir.async_delete_issue(hass, DOMAIN, missing_calendar_issue_id(entry.entry_id))
 
 
+async def async_remove_entry(hass: HomeAssistant, entry: ICalFeedConfigEntry) -> None:
+    """Recognize the link of a deleted feed."""
+    # Without loaded feeds, the integration itself may not be set up.
+    if retired := hass.data.get(DATA_RETIRED_SECRETS):
+        retired.async_retire(entry.data[CONF_SECRET])
+
+
 async def async_migrate_entry(hass: HomeAssistant, entry: ICalFeedConfigEntry) -> None:
     """Migrate a feed to the current version."""
     if entry.minor_version < 2:
@@ -88,6 +102,16 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ICalFeedConfigEntry) -
             entry,
             options={**entry.options, CONF_SLUG: LEGACY_SLUG},
             minor_version=3,
+        )
+    if entry.minor_version < 4:
+        hass.config_entries.async_update_entry(
+            entry,
+            options={
+                **entry.options,
+                CONF_SHOW_CALENDAR: False,
+                CONF_PRIVATE: False,
+            },
+            minor_version=4,
         )
 
 
