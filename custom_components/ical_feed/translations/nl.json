@@ -3,13 +3,15 @@
     "step": {
       "user": {
         "title": "Nieuwe iCal-feed",
-        "description": "Selecteer de kalenders die je in één feed wilt publiceren.",
+        "description": "Geef de feed een naam en selecteer de kalenders die je erin wilt publiceren.",
         "data": {
+          "name": "Naam",
           "calendars": "Kalenders",
           "past_days": "Dagen terug",
           "future_days": "Dagen vooruit"
         },
         "data_description": {
+          "name": "Wordt getoond in Home Assistant, in de naam van de sensor Laatst opgehaald. Je kunt de naam later wijzigen in de opties.",
           "calendars": "De afspraken van al deze kalenders komen in de feed.",
           "past_days": "Hoeveel dagen vóór vandaag de feed bevat (0-365).",
           "future_days": "Hoeveel dagen na vandaag de feed bevat (0-365)."
@@ -33,6 +35,7 @@
       }
     },
     "error": {
+      "no_name": "Vul een naam in.",
       "no_selection": "Selecteer minstens één kalender."
     },
     "abort": {
@@ -47,6 +50,7 @@
         "title": "Feedinstellingen",
         "description": "Kopieer de feed-link, kies de kalenders en pas het tijdvenster aan. Wil je de link vervangen, kies dan **Opnieuw configureren** in het menu van de feed.",
         "data": {
+          "name": "Naam",
           "feed_url": "Feed-link",
           "webcal_url": "Abonnementslink",
           "calendars": "Kalenders",
@@ -58,6 +62,7 @@
           "private": "Alleen bezette tijden tonen"
         },
         "data_description": {
+          "name": "Wordt getoond in Home Assistant, in de naam van de sensor Laatst opgehaald.",
           "feed_url": "Abonneer je kalender-app op deze link. Iedereen met de link kan de feed lezen.",
           "webcal_url": "Opent het abonnement direct in agenda-apps zoals Apple Agenda en Outlook.",
           "calendars": "De afspraken van al deze kalenders komen in de feed.",
@@ -71,6 +76,7 @@
       }
     },
     "error": {
+      "no_name": "Vul een naam in.",
       "no_selection": "Selecteer minstens één kalender."
     }
   },

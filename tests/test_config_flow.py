@@ -6,6 +6,7 @@ from http import HTTPStatus
 
 import pytest
 from homeassistant.config_entries import SOURCE_USER
+from homeassistant.const import CONF_NAME
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant.common import MockConfigEntry
@@ -42,7 +43,7 @@ async def test_no_calendars(hass: HomeAssistant) -> None:
 
 @pytest.mark.usefixtures("calendars")
 async def test_user_flow(hass: HomeAssistant) -> None:
-    """A feed of several calendars is named after them."""
+    """A new feed gets the name that was entered."""
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_USER}
     )
@@ -50,12 +51,21 @@ async def test_user_flow(hass: HomeAssistant) -> None:
 
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"],
-        {CONF_CALENDARS: [], CONF_PAST_DAYS: 3, CONF_FUTURE_DAYS: 60},
+        {
+            CONF_NAME: "  ",
+            CONF_CALENDARS: [],
+            CONF_PAST_DAYS: 3,
+            CONF_FUTURE_DAYS: 60,
+        },
     )
     assert result["type"] is FlowResultType.FORM
-    assert result["errors"] == {CONF_CALENDARS: "no_selection"}
+    assert result["errors"] == {
+        CONF_NAME: "no_name",
+        CONF_CALENDARS: "no_selection",
+    }
 
     user_input = {
+        CONF_NAME: " Agenda thuis ",
         CONF_CALENDARS: [WORK, FAMILY],
         CONF_PAST_DAYS: 3,
         CONF_FUTURE_DAYS: 60,
@@ -76,7 +86,7 @@ async def test_user_flow(hass: HomeAssistant) -> None:
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["title"] == "Family, Work"
+    assert result["title"] == "Agenda thuis"
     assert feed_url == build_feed_url(hass, result["data"][CONF_SECRET])
     assert len(result["data"][CONF_SECRET]) == 43
     assert result["data"] == {CONF_SECRET: result["data"][CONF_SECRET]}
@@ -102,7 +112,12 @@ async def test_user_flow_duplicate(hass: HomeAssistant) -> None:
 
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"],
-        {CONF_CALENDARS: [WORK, FAMILY], CONF_PAST_DAYS: 3, CONF_FUTURE_DAYS: 60},
+        {
+            CONF_NAME: "Again",
+            CONF_CALENDARS: [WORK, FAMILY],
+            CONF_PAST_DAYS: 3,
+            CONF_FUTURE_DAYS: 60,
+        },
     )
 
     assert result["type"] is FlowResultType.ABORT
@@ -125,19 +140,29 @@ async def test_options_flow(
     }
     assert suggested[CONF_FEED_URL] == f"https://example.com{FEED_URL}"
     assert suggested[CONF_WEBCAL_URL] == f"webcal://example.com{FEED_URL}"
+    assert suggested[CONF_NAME] == "Family, Work"
     assert suggested[CONF_CALENDARS] == [FAMILY, WORK]
     assert suggested[CONF_PRIVATE] is False
 
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
-        {CONF_CALENDARS: [], CONF_PAST_DAYS: 1, CONF_FUTURE_DAYS: 2},
+        {
+            CONF_NAME: "",
+            CONF_CALENDARS: [],
+            CONF_PAST_DAYS: 1,
+            CONF_FUTURE_DAYS: 2,
+        },
     )
     assert result["type"] is FlowResultType.FORM
-    assert result["errors"] == {CONF_CALENDARS: "no_selection"}
+    assert result["errors"] == {
+        CONF_NAME: "no_name",
+        CONF_CALENDARS: "no_selection",
+    }
 
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
         {
+            CONF_NAME: "Agenda thuis",
             CONF_FEED_URL: "https://example.com/changed",
             CONF_CALENDARS: [WORK],
             CONF_PAST_DAYS: 1,
@@ -161,9 +186,30 @@ async def test_options_flow(
         CONF_PRIVATE: True,
     }
     assert loaded_entry.data == {CONF_SECRET: SECRET}
+    assert loaded_entry.title == "Agenda thuis"
     # Calendar apps keep their link.
     client = await hass_client_no_auth()
     assert (await client.get(FEED_URL)).status == HTTPStatus.OK
+
+
+async def test_options_flow_rename_only(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry
+) -> None:
+    """A new name alone renames the feed and its sensor."""
+    result = await hass.config_entries.options.async_init(loaded_entry.entry_id)
+    options = dict(loaded_entry.options)
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_NAME: "Agenda thuis", **options}
+    )
+    await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert loaded_entry.title == "Agenda thuis"
+    assert loaded_entry.options == options
+    state = hass.states.get("sensor.family_work_last_request")
+    assert state is not None
+    assert state.attributes["friendly_name"] == "Agenda thuis last request"
 
 
 async def test_reconfigure_replaces_secret(

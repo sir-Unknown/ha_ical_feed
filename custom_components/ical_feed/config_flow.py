@@ -11,7 +11,8 @@ from homeassistant.config_entries import (
     ConfigFlowResult,
     OptionsFlowWithReload,
 )
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.const import CONF_NAME
+from homeassistant.core import callback
 from homeassistant.helpers.selector import (
     BooleanSelector,
     EntitySelector,
@@ -24,7 +25,6 @@ from homeassistant.helpers.selector import (
     SelectSelectorMode,
     TextSelector,
     TextSelectorConfig,
-    TextSelectorType,
 )
 
 from .const import (
@@ -39,6 +39,7 @@ from .const import (
     CONF_SKIP_TENTATIVE,
     CONF_WEBCAL_URL,
     DEFAULT_FUTURE_DAYS,
+    DEFAULT_NAME,
     DEFAULT_PAST_DAYS,
     DOMAIN,
     MAX_DAYS,
@@ -62,26 +63,28 @@ _WINDOW_FIELDS = {
     probatio.Required(CONF_FUTURE_DAYS, default=DEFAULT_FUTURE_DAYS): _DAYS_SELECTOR,
 }
 
+_NAME_SELECTOR = TextSelector()
+
 USER_SCHEMA = probatio.Schema(
     {
+        probatio.Required(CONF_NAME): _NAME_SELECTOR,
         probatio.Required(CONF_CALENDARS): _CALENDARS_SELECTOR,
         **_WINDOW_FIELDS,
     }
 )
 
+# The whole link shows on several lines, so it is easy to select and copy.
+_URL_SELECTOR = TextSelector(TextSelectorConfig(multiline=True, read_only=True))
 _URL_FIELDS = {
-    probatio.Optional(CONF_FEED_URL): TextSelector(
-        TextSelectorConfig(type=TextSelectorType.URL, read_only=True)
-    ),
-    probatio.Optional(CONF_WEBCAL_URL): TextSelector(
-        TextSelectorConfig(read_only=True)
-    ),
+    probatio.Optional(CONF_FEED_URL): _URL_SELECTOR,
+    probatio.Optional(CONF_WEBCAL_URL): _URL_SELECTOR,
 }
 
 FEED_SCHEMA = probatio.Schema(_URL_FIELDS)
 
 OPTIONS_SCHEMA = probatio.Schema(
     {
+        probatio.Required(CONF_NAME): _NAME_SELECTOR,
         **_URL_FIELDS,
         probatio.Required(CONF_CALENDARS): _CALENDARS_SELECTOR,
         **_WINDOW_FIELDS,
@@ -120,12 +123,15 @@ class ICalFeedConfigFlow(ConfigFlow, domain=DOMAIN):
 
         errors: dict[str, str] = {}
         if user_input is not None:
+            name = user_input[CONF_NAME].strip()
+            if not name:
+                errors[CONF_NAME] = "no_name"
             if not user_input[CONF_CALENDARS]:
                 errors[CONF_CALENDARS] = "no_selection"
-            else:
+            if not errors:
                 calendars = sorted(user_input[CONF_CALENDARS])
                 self._async_abort_entries_match({CONF_CALENDARS: calendars})
-                self._title = _feed_title(self.hass, calendars)
+                self._title = name
                 self._secret = generate_secret()
                 self._options = {
                     CONF_CALENDARS: calendars,
@@ -140,7 +146,9 @@ class ICalFeedConfigFlow(ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="user",
-            data_schema=self.add_suggested_values_to_schema(USER_SCHEMA, user_input),
+            data_schema=self.add_suggested_values_to_schema(
+                USER_SCHEMA, {CONF_NAME: DEFAULT_NAME, **(user_input or {})}
+            ),
             errors=errors,
         )
 
@@ -202,20 +210,32 @@ class ICalFeedOptionsFlow(OptionsFlowWithReload):
         """Manage the feed options."""
         errors: dict[str, str] = {}
         if user_input is not None:
+            name = user_input[CONF_NAME].strip()
+            if not name:
+                errors[CONF_NAME] = "no_name"
             if not user_input[CONF_CALENDARS]:
                 errors[CONF_CALENDARS] = "no_selection"
-            else:
-                return self.async_create_entry(
-                    data={
-                        CONF_CALENDARS: sorted(user_input[CONF_CALENDARS]),
-                        CONF_PAST_DAYS: user_input[CONF_PAST_DAYS],
-                        CONF_FUTURE_DAYS: user_input[CONF_FUTURE_DAYS],
-                        CONF_EVENT_TYPES: user_input[CONF_EVENT_TYPES],
-                        CONF_SKIP_TENTATIVE: user_input[CONF_SKIP_TENTATIVE],
-                        CONF_SHOW_CALENDAR: user_input[CONF_SHOW_CALENDAR],
-                        CONF_PRIVATE: user_input[CONF_PRIVATE],
-                    }
-                )
+            if not errors:
+                options = {
+                    CONF_CALENDARS: sorted(user_input[CONF_CALENDARS]),
+                    CONF_PAST_DAYS: user_input[CONF_PAST_DAYS],
+                    CONF_FUTURE_DAYS: user_input[CONF_FUTURE_DAYS],
+                    CONF_EVENT_TYPES: user_input[CONF_EVENT_TYPES],
+                    CONF_SKIP_TENTATIVE: user_input[CONF_SKIP_TENTATIVE],
+                    CONF_SHOW_CALENDAR: user_input[CONF_SHOW_CALENDAR],
+                    CONF_PRIVATE: user_input[CONF_PRIVATE],
+                }
+                if name != self.config_entry.title:
+                    self.hass.config_entries.async_update_entry(
+                        self.config_entry, title=name
+                    )
+                    # The sensor is named after the feed. Changed options reload
+                    # the feed anyway; a new name alone does not.
+                    if options == dict(self.config_entry.options):
+                        self.hass.config_entries.async_schedule_reload(
+                            self.config_entry.entry_id
+                        )
+                return self.async_create_entry(data=options)
 
         feed_url = build_feed_url(self.hass, self.config_entry.data[CONF_SECRET])
         return self.async_show_form(
@@ -223,6 +243,7 @@ class ICalFeedOptionsFlow(OptionsFlowWithReload):
             data_schema=self.add_suggested_values_to_schema(
                 OPTIONS_SCHEMA,
                 {
+                    CONF_NAME: self.config_entry.title,
                     **self.config_entry.options,
                     **(user_input or {}),
                     CONF_FEED_URL: feed_url,
@@ -231,11 +252,3 @@ class ICalFeedOptionsFlow(OptionsFlowWithReload):
             ),
             errors=errors,
         )
-
-
-def _feed_title(hass: HomeAssistant, calendars: list[str]) -> str:
-    """Name a feed after its calendars."""
-    return ", ".join(
-        state.name if (state := hass.states.get(entity_id)) else entity_id
-        for entity_id in calendars
-    )

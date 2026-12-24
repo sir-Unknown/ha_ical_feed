@@ -3,13 +3,15 @@
     "step": {
       "user": {
         "title": "Create iCal feed",
-        "description": "Select the calendars to publish in one feed.",
+        "description": "Name the feed and select the calendars to publish in it.",
         "data": {
+          "name": "Name",
           "calendars": "Calendars",
           "past_days": "Days in the past",
           "future_days": "Days in the future"
         },
         "data_description": {
+          "name": "Shown in Home Assistant, in the name of the Last request sensor. You can change it later in the options.",
           "calendars": "The events of all these calendars appear in the feed.",
           "past_days": "How many days before today the feed includes (0-365).",
           "future_days": "How many days after today the feed includes (0-365)."
@@ -33,6 +35,7 @@
       }
     },
     "error": {
+      "no_name": "Enter a name.",
       "no_selection": "Select at least one calendar."
     },
     "abort": {
@@ -47,6 +50,7 @@
         "title": "Feed settings",
         "description": "Copy the feed link, choose the calendars, and adjust the time window. To replace the link, select **Reconfigure** in the menu of the feed.",
         "data": {
+          "name": "Name",
           "feed_url": "Feed link",
           "webcal_url": "Subscription link",
           "calendars": "Calendars",
@@ -58,6 +62,7 @@
           "private": "Only show busy times"
         },
         "data_description": {
+          "name": "Shown in Home Assistant, in the name of the Last request sensor.",
           "feed_url": "Subscribe to this link in your calendar app. Anyone with the link can read the feed.",
           "webcal_url": "Opens the subscription directly in calendar apps like Apple Calendar and Outlook.",
           "calendars": "The events of all these calendars appear in the feed.",
@@ -71,6 +76,7 @@
       }
     },
     "error": {
+      "no_name": "Enter a name.",
       "no_selection": "Select at least one calendar."
     }
   },

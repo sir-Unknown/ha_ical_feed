@@ -2,6 +2,15 @@
 
 The release notes of each version. Home Assistant shows them in the update of the integration, under **Settings → Updates**.
 
+## 0.5.1
+
+Requires Home Assistant 2026.12.2 or newer.
+
+### What changes for you
+
+- You now choose the name of a feed when you create it. A feed called "Family" gets a sensor called "Family last request". Change the name later in the options of the feed.
+- The feed links show in full, on several lines, so they are easier to select and copy.
+
 ## 0.5.0
 
 Requires Home Assistant 2026.12.2 or newer.

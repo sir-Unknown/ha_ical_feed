@@ -19,6 +19,8 @@ FEED_PATH = "/api/ical_feed"
 # The file name is the same for every feed: the secret tells them apart.
 FEED_FILE = "feeds.ics"
 
+DEFAULT_NAME = "iCal feed"
+
 # Default window used to fetch events for the feed.
 DEFAULT_PAST_DAYS = 7
 DEFAULT_FUTURE_DAYS = 30
