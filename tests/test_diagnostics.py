@@ -35,7 +35,7 @@ async def test_diagnostics(
     )
 
     assert diagnostics == {
-        "data": {"secret": "**REDACTED**", "slug": "family"},
+        "data": {"secret": "**REDACTED**"},
         "options": {
             "calendars": ["calendar.gone"],
             "past_days": 7,
@@ -45,7 +45,7 @@ async def test_diagnostics(
             "show_calendar_name": False,
             "private": False,
         },
-        "feed_url": "https://example.com/ical/Ab3d…f6hI/family.ics",
+        "feed_url": "https://example.com/api/ical_feed/Ab3d…f6hI/feeds.ics",
         "calendars": {"calendar.gone": None},
         "unavailable_calendars": ["calendar.gone"],
         "last_request": "2026-12-18T12:00:00+00:00",

@@ -20,10 +20,9 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_SECRET,
-    CONF_SLUG,
     DOMAIN,
+    FEED_FILE,
     FEED_PATH,
-    ICAL_EXTENSION,
     signal_feed_requested,
 )
 from .feed import async_collect_feed
@@ -42,14 +41,14 @@ class ICalFeedView(HomeAssistantView):
 
     name = "api:ical_feed"
     requires_auth = False
-    url = FEED_PATH + "/{secret}/{feed}" + ICAL_EXTENSION
+    url = f"{FEED_PATH}/{{secret}}/{FEED_FILE}"
 
     def __init__(self, hass: HomeAssistant, retired: RetiredSecrets) -> None:
         """Store the Home Assistant instance and the replaced secrets."""
         self.hass = hass
         self._retired = retired
 
-    async def get(self, request: web.Request, secret: str, feed: str) -> web.Response:
+    async def get(self, request: web.Request, secret: str) -> web.Response:
         """Return the iCal feed that belongs to the secret."""
         if (entry := _find_entry(self.hass, secret)) is None:
             if secret in self._retired:
@@ -57,8 +56,6 @@ class ICalFeedView(HomeAssistantView):
                 raise web.HTTPGone
             # Guessing secrets counts toward the IP ban of Home Assistant.
             await process_wrong_login(request)
-            raise web.HTTPNotFound
-        if feed != entry.data[CONF_SLUG]:
             raise web.HTTPNotFound
 
         data = entry.runtime_data

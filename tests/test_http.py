@@ -155,9 +155,9 @@ async def test_feed_time_window(
 @pytest.mark.parametrize(
     "url",
     [
-        "/ical/wrong-secret/family.ics",
-        "/ical/geheim-é/family.ics",
-        f"/ical/{SECRET}/other.ics",
+        "/api/ical_feed/wrong-secret/feeds.ics",
+        "/api/ical_feed/geheim-é/feeds.ics",
+        f"/api/ical_feed/{SECRET}/other.ics",
     ],
 )
 @pytest.mark.usefixtures("loaded_entry")
@@ -166,7 +166,7 @@ async def test_feed_not_found(
     caplog: pytest.LogCaptureFixture,
     url: str,
 ) -> None:
-    """Only the secret and slug of a feed lead to it.
+    """Only the secret of a feed and its file name lead to it.
 
     A wrong secret is reported like a failed login, which counts toward the
     IP ban of Home Assistant.

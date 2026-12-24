@@ -13,13 +13,11 @@ CONF_PRIVATE = "private"
 CONF_SECRET = "secret"
 CONF_SHOW_CALENDAR = "show_calendar_name"
 CONF_SKIP_TENTATIVE = "skip_tentative"
-CONF_SLUG = "slug"
 CONF_WEBCAL_URL = "webcal_url"
 
-FEED_PATH = "/ical"
-ICAL_EXTENSION = ".ics"
-# The file name of feeds created before it could be chosen.
-LEGACY_SLUG = "feed"
+FEED_PATH = "/api/ical_feed"
+# The file name is the same for every feed: the secret tells them apart.
+FEED_FILE = "feeds.ics"
 
 # Default window used to fetch events for the feed.
 DEFAULT_PAST_DAYS = 7

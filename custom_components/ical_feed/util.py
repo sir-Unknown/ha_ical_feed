@@ -4,11 +4,10 @@ from __future__ import annotations
 
 import secrets
 
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.network import NoURLAvailableError, get_url
 
-from .const import CONF_SECRET, CONF_SLUG, FEED_PATH, ICAL_EXTENSION
+from .const import FEED_FILE, FEED_PATH
 
 
 def generate_secret() -> str:
@@ -16,11 +15,9 @@ def generate_secret() -> str:
     return secrets.token_urlsafe(32)
 
 
-def build_feed_url(hass: HomeAssistant, entry: ConfigEntry) -> str:
+def build_feed_url(hass: HomeAssistant, secret: str) -> str:
     """Return the URL of a feed, preferably the external one."""
-    path = (
-        f"{FEED_PATH}/{entry.data[CONF_SECRET]}/{entry.data[CONF_SLUG]}{ICAL_EXTENSION}"
-    )
+    path = f"{FEED_PATH}/{secret}/{FEED_FILE}"
     try:
         base_url = get_url(hass, allow_ip=True, prefer_external=True)
     except NoURLAvailableError:

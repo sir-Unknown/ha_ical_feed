@@ -7,6 +7,7 @@ import logging
 from homeassistant.const import Platform
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import async_track_entity_registry_updated_event
@@ -22,11 +23,9 @@ from .const import (
     CONF_SECRET,
     CONF_SHOW_CALENDAR,
     CONF_SKIP_TENTATIVE,
-    CONF_SLUG,
     DEFAULT_FUTURE_DAYS,
     DEFAULT_PAST_DAYS,
     DOMAIN,
-    LEGACY_SLUG,
     EventTypes,
 )
 from .http import ICalFeedView
@@ -103,11 +102,6 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ICalFeedConfigEntry) -
         hass.config_entries.async_update_entry(
             entry, data=data, options=options, minor_version=2
         )
-    if entry.minor_version < 3:
-        # Keep the URL that calendar apps subscribed to.
-        hass.config_entries.async_update_entry(
-            entry, data={**entry.data, CONF_SLUG: LEGACY_SLUG}, minor_version=3
-        )
     if entry.minor_version < 4:
         hass.config_entries.async_update_entry(
             entry,
@@ -128,15 +122,21 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ICalFeedConfigEntry) -
             },
             minor_version=5,
         )
-    if entry.minor_version < 6:
-        # The link name can no longer change, so it moved to the entry data.
-        options = dict(entry.options)
-        data = dict(entry.data)
-        if CONF_SLUG in options:
-            data[CONF_SLUG] = options.pop(CONF_SLUG)
+    if entry.minor_version < 7:
+        # Every feed is served as `feeds.ics`; names chosen before are dropped.
+        data = {k: v for k, v in entry.data.items() if k != "slug"}
+        options = {k: v for k, v in entry.options.items() if k != "slug"}
         hass.config_entries.async_update_entry(
-            entry, data=data, options=options, minor_version=6
+            entry, data=data, options=options, minor_version=7
         )
+    if entry.minor_version < 8:
+        # The sensor no longer belongs to a device.
+        device_registry = dr.async_get(hass)
+        if device := device_registry.async_get_device(
+            identifiers={(DOMAIN, entry.entry_id)}
+        ):
+            device_registry.async_remove_device(device.id)
+        hass.config_entries.async_update_entry(entry, minor_version=8)
 
 
 def missing_calendar_issue_id(entry_id: str) -> str:

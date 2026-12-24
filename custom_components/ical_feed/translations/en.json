@@ -6,15 +6,25 @@
         "description": "Select the calendars to publish in one feed.",
         "data": {
           "calendars": "Calendars",
-          "slug": "Link name",
           "past_days": "Days in the past",
           "future_days": "Days in the future"
         },
         "data_description": {
           "calendars": "The events of all these calendars appear in the feed.",
-          "slug": "The file name at the end of the feed link, like `family` in `…/family.ics`. You cannot change it later. Leave empty to name it after the calendars.",
           "past_days": "How many days before today the feed includes (0-365).",
           "future_days": "How many days after today the feed includes (0-365)."
+        }
+      },
+      "feed": {
+        "title": "Your feed link",
+        "description": "Subscribe your calendar app to this link. Anyone with the link can read the feed. You can find the link again in the options of the feed.",
+        "data": {
+          "feed_url": "Feed link",
+          "webcal_url": "Subscription link"
+        },
+        "data_description": {
+          "feed_url": "Copy this link into your calendar app.",
+          "webcal_url": "Opens the subscription directly in calendar apps such as Apple Calendar and Outlook."
         }
       },
       "reconfigure": {
@@ -98,7 +108,7 @@
   "entity": {
     "sensor": {
       "last_request": {
-        "name": "Last request"
+        "name": "{feed} last request"
       }
     }
   }

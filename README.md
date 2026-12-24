@@ -30,7 +30,6 @@ Subscribe to your Home Assistant calendars in Google Calendar, Apple Calendar, O
 | When you add a feed | |
 | --- | --- |
 | Calendars | The calendars in the feed. |
-| Link name | The end of the link, like `family.ics`. Fixed once the feed exists. |
 | Days in the past / future | How far back and ahead the feed goes. Default: 7 and 30 days. |
 
 | Under **Configure** | |
@@ -88,7 +87,6 @@ Calendar apps must be able to reach your Home Assistant, so use a link with your
 | Bij het toevoegen | |
 | --- | --- |
 | Kalenders | De kalenders in de feed. |
-| Naam in de link | Het eind van de link, zoals `gezin.ics`. Ligt vast zodra de feed bestaat. |
 | Dagen terug / vooruit | Hoe ver de feed terug en vooruit gaat. Standaard: 7 en 30 dagen. |
 
 | Onder **Configureren** | |

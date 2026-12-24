@@ -2,6 +2,17 @@
 
 The release notes of each version. Home Assistant shows them in the update of the integration, under **Settings → Updates**.
 
+## Unreleased
+
+Requires Home Assistant 2026.12.2 or newer.
+
+### What changes for you
+
+- The feed link now ends in `feeds.ics` for every feed, and you can no longer choose a link name. The secret in the link tells feeds apart.
+- The feed link now starts with `/api/ical_feed/` instead of `/ical/`. The old link stops working: copy the new link from **Configure** and subscribe again in your calendar app.
+- A feed no longer has a device. Its **Last request** sensor is listed under the integration, named after the feed. The entity ID stays the same.
+- After creating a feed, Home Assistant shows the feed link right away.
+
 ## 0.4.2
 
 Requires Home Assistant 2026.12.2 or newer.

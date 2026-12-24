@@ -6,15 +6,25 @@
         "description": "Selecteer de kalenders die je in één feed wilt publiceren.",
         "data": {
           "calendars": "Kalenders",
-          "slug": "Naam in de link",
           "past_days": "Dagen terug",
           "future_days": "Dagen vooruit"
         },
         "data_description": {
           "calendars": "De afspraken van al deze kalenders komen in de feed.",
-          "slug": "De bestandsnaam aan het eind van de feed-link, zoals `gezin` in `…/gezin.ics`. Je kunt die later niet meer wijzigen. Laat leeg om de namen van de kalenders te gebruiken.",
           "past_days": "Hoeveel dagen vóór vandaag de feed bevat (0-365).",
           "future_days": "Hoeveel dagen na vandaag de feed bevat (0-365)."
+        }
+      },
+      "feed": {
+        "title": "Je feed-link",
+        "description": "Abonneer je kalender-app op deze link. Iedereen met de link kan de feed lezen. Je vindt de link later terug in de opties van de feed.",
+        "data": {
+          "feed_url": "Feed-link",
+          "webcal_url": "Abonnementslink"
+        },
+        "data_description": {
+          "feed_url": "Kopieer deze link naar je kalender-app.",
+          "webcal_url": "Opent het abonnement direct in agenda-apps zoals Apple Agenda en Outlook."
         }
       },
       "reconfigure": {
@@ -98,7 +108,7 @@
   "entity": {
     "sensor": {
       "last_request": {
-        "name": "Laatst opgehaald"
+        "name": "{feed} laatst opgehaald"
       }
     }
   }

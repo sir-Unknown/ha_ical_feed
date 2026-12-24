@@ -21,10 +21,11 @@ from custom_components.ical_feed.const import (
     CONF_SECRET,
     CONF_SHOW_CALENDAR,
     CONF_SKIP_TENTATIVE,
-    CONF_SLUG,
     CONF_WEBCAL_URL,
     DOMAIN,
+    FEED_PATH,
 )
+from custom_components.ical_feed.util import build_feed_url
 
 from .conftest import FAMILY, FEED_URL, SECRET, WORK
 
@@ -39,14 +40,8 @@ async def test_no_calendars(hass: HomeAssistant) -> None:
     assert result["reason"] == "no_calendars"
 
 
-@pytest.mark.parametrize(
-    ("slug", "expected_slug"),
-    [(None, "family-work"), ("", "family-work"), ("Gezin & Werk", "gezin-werk")],
-)
 @pytest.mark.usefixtures("calendars")
-async def test_user_flow(
-    hass: HomeAssistant, slug: str | None, expected_slug: str
-) -> None:
+async def test_user_flow(hass: HomeAssistant) -> None:
     """A feed of several calendars is named after them."""
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_USER}
@@ -65,16 +60,26 @@ async def test_user_flow(
         CONF_PAST_DAYS: 3,
         CONF_FUTURE_DAYS: 60,
     }
-    if slug is not None:
-        user_input[CONF_SLUG] = slug
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], user_input
     )
 
+    # The link is shown before the feed is created.
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "feed"
+    assert result["data_schema"] is not None
+    schema = {str(key): key for key in result["data_schema"].schema}
+    feed_url = schema[CONF_FEED_URL].description["suggested_value"]
+    assert f"{FEED_PATH}/" in feed_url
+    assert hass.config_entries.async_entries(DOMAIN) == []
+
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "Family, Work"
+    assert feed_url == build_feed_url(hass, result["data"][CONF_SECRET])
     assert len(result["data"][CONF_SECRET]) == 43
-    assert result["data"][CONF_SLUG] == expected_slug
+    assert result["data"] == {CONF_SECRET: result["data"][CONF_SECRET]}
     assert result["options"] == {
         CONF_CALENDARS: [FAMILY, WORK],
         CONF_PAST_DAYS: 3,
@@ -85,7 +90,7 @@ async def test_user_flow(
         CONF_PRIVATE: False,
     }
     entry = result["result"]
-    assert entry.minor_version == 6
+    assert entry.minor_version == 8
 
 
 @pytest.mark.usefixtures("loaded_entry")
@@ -122,7 +127,6 @@ async def test_options_flow(
     assert suggested[CONF_WEBCAL_URL] == f"webcal://example.com{FEED_URL}"
     assert suggested[CONF_CALENDARS] == [FAMILY, WORK]
     assert suggested[CONF_PRIVATE] is False
-    assert CONF_SLUG not in suggested
 
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
@@ -156,7 +160,7 @@ async def test_options_flow(
         CONF_SHOW_CALENDAR: True,
         CONF_PRIVATE: True,
     }
-    assert loaded_entry.data == {CONF_SECRET: SECRET, CONF_SLUG: "family"}
+    assert loaded_entry.data == {CONF_SECRET: SECRET}
     # Calendar apps keep their link.
     client = await hass_client_no_auth()
     assert (await client.get(FEED_URL)).status == HTTPStatus.OK
@@ -181,5 +185,5 @@ async def test_reconfigure_replaces_secret(
     assert new_secret != SECRET
     client = await hass_client_no_auth()
     assert (await client.get(FEED_URL)).status == HTTPStatus.GONE
-    new_url = f"/ical/{new_secret}/family.ics"
+    new_url = f"/api/ical_feed/{new_secret}/feeds.ics"
     assert (await client.get(new_url)).status == HTTPStatus.OK

@@ -26,7 +26,6 @@ from homeassistant.helpers.selector import (
     TextSelectorConfig,
     TextSelectorType,
 )
-from homeassistant.util import slugify
 
 from .const import (
     CONF_CALENDARS,
@@ -38,7 +37,6 @@ from .const import (
     CONF_SECRET,
     CONF_SHOW_CALENDAR,
     CONF_SKIP_TENTATIVE,
-    CONF_SLUG,
     CONF_WEBCAL_URL,
     DEFAULT_FUTURE_DAYS,
     DEFAULT_PAST_DAYS,
@@ -67,20 +65,24 @@ _WINDOW_FIELDS = {
 USER_SCHEMA = probatio.Schema(
     {
         probatio.Required(CONF_CALENDARS): _CALENDARS_SELECTOR,
-        # Left empty, the link is named after the calendars.
-        probatio.Optional(CONF_SLUG): TextSelector(),
         **_WINDOW_FIELDS,
     }
 )
 
+_URL_FIELDS = {
+    probatio.Optional(CONF_FEED_URL): TextSelector(
+        TextSelectorConfig(type=TextSelectorType.URL, read_only=True)
+    ),
+    probatio.Optional(CONF_WEBCAL_URL): TextSelector(
+        TextSelectorConfig(read_only=True)
+    ),
+}
+
+FEED_SCHEMA = probatio.Schema(_URL_FIELDS)
+
 OPTIONS_SCHEMA = probatio.Schema(
     {
-        probatio.Optional(CONF_FEED_URL): TextSelector(
-            TextSelectorConfig(type=TextSelectorType.URL, read_only=True)
-        ),
-        probatio.Optional(CONF_WEBCAL_URL): TextSelector(
-            TextSelectorConfig(read_only=True)
-        ),
+        **_URL_FIELDS,
         probatio.Required(CONF_CALENDARS): _CALENDARS_SELECTOR,
         **_WINDOW_FIELDS,
         probatio.Required(CONF_EVENT_TYPES, default=EventTypes.ALL): SelectSelector(
@@ -101,7 +103,13 @@ class ICalFeedConfigFlow(ConfigFlow, domain=DOMAIN):
     """Create an iCal feed."""
 
     VERSION = 1
-    MINOR_VERSION = 6
+    MINOR_VERSION = 8
+
+    def __init__(self) -> None:
+        """Hold the new feed while its link is shown."""
+        self._title = ""
+        self._secret = ""
+        self._options: dict[str, Any] = {}
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -117,29 +125,47 @@ class ICalFeedConfigFlow(ConfigFlow, domain=DOMAIN):
             else:
                 calendars = sorted(user_input[CONF_CALENDARS])
                 self._async_abort_entries_match({CONF_CALENDARS: calendars})
-                title = _feed_title(self.hass, calendars)
-                return self.async_create_entry(
-                    title=title,
-                    # The link never changes, so it is part of the entry data.
-                    data={
-                        CONF_SECRET: generate_secret(),
-                        CONF_SLUG: _slug(user_input.get(CONF_SLUG) or title),
-                    },
-                    options={
-                        CONF_CALENDARS: calendars,
-                        CONF_PAST_DAYS: user_input[CONF_PAST_DAYS],
-                        CONF_FUTURE_DAYS: user_input[CONF_FUTURE_DAYS],
-                        CONF_EVENT_TYPES: EventTypes.ALL,
-                        CONF_SKIP_TENTATIVE: False,
-                        CONF_SHOW_CALENDAR: False,
-                        CONF_PRIVATE: False,
-                    },
-                )
+                self._title = _feed_title(self.hass, calendars)
+                self._secret = generate_secret()
+                self._options = {
+                    CONF_CALENDARS: calendars,
+                    CONF_PAST_DAYS: user_input[CONF_PAST_DAYS],
+                    CONF_FUTURE_DAYS: user_input[CONF_FUTURE_DAYS],
+                    CONF_EVENT_TYPES: EventTypes.ALL,
+                    CONF_SKIP_TENTATIVE: False,
+                    CONF_SHOW_CALENDAR: False,
+                    CONF_PRIVATE: False,
+                }
+                return await self.async_step_feed()
 
         return self.async_show_form(
             step_id="user",
             data_schema=self.add_suggested_values_to_schema(USER_SCHEMA, user_input),
             errors=errors,
+        )
+
+    async def async_step_feed(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show the link of the new feed, then create it."""
+        if user_input is not None:
+            return self.async_create_entry(
+                title=self._title,
+                # The link never changes, so it is part of the entry data.
+                data={CONF_SECRET: self._secret},
+                options=self._options,
+            )
+
+        feed_url = build_feed_url(self.hass, self._secret)
+        return self.async_show_form(
+            step_id="feed",
+            data_schema=self.add_suggested_values_to_schema(
+                FEED_SCHEMA,
+                {
+                    CONF_FEED_URL: feed_url,
+                    CONF_WEBCAL_URL: build_webcal_url(feed_url),
+                },
+            ),
         )
 
     async def async_step_reconfigure(
@@ -191,7 +217,7 @@ class ICalFeedOptionsFlow(OptionsFlowWithReload):
                     }
                 )
 
-        feed_url = build_feed_url(self.hass, self.config_entry)
+        feed_url = build_feed_url(self.hass, self.config_entry.data[CONF_SECRET])
         return self.async_show_form(
             step_id="init",
             data_schema=self.add_suggested_values_to_schema(
@@ -205,11 +231,6 @@ class ICalFeedOptionsFlow(OptionsFlowWithReload):
             ),
             errors=errors,
         )
-
-
-def _slug(text: str) -> str:
-    """Turn text into the file name of the feed, like `family-work`."""
-    return slugify(text, separator="-")
 
 
 def _feed_title(hass: HomeAssistant, calendars: list[str]) -> str:

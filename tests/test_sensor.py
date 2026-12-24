@@ -8,15 +8,12 @@ import pytest
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.const import STATE_UNKNOWN, EntityCategory
 from homeassistant.core import HomeAssistant, State
-from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import (
     MockConfigEntry,
     mock_restore_cache_with_extra_data,
 )
 from pytest_homeassistant.typing import ClientSessionGenerator
-
-from custom_components.ical_feed.const import DOMAIN
 
 from .conftest import FEED_URL
 
@@ -27,7 +24,6 @@ async def test_last_request(
     hass: HomeAssistant,
     hass_client_no_auth: ClientSessionGenerator,
     freezer: FrozenDateTimeFactory,
-    device_registry: dr.DeviceRegistry,
     entity_registry: er.EntityRegistry,
     loaded_entry: MockConfigEntry,
 ) -> None:
@@ -48,10 +44,8 @@ async def test_last_request(
     entity = entity_registry.async_get(SENSOR)
     assert entity is not None
     assert entity.entity_category is EntityCategory.DIAGNOSTIC
-    device = device_registry.async_get(entity.device_id or "")
-    assert isinstance(device, dr.DeviceEntry)
-    assert device.identifiers == {(DOMAIN, loaded_entry.entry_id)}
-    assert device.entry_type is dr.DeviceEntryType.SERVICE
+    assert entity.device_id is None
+    assert state.attributes["friendly_name"] == "Family, Work last request"
 
 
 @pytest.mark.usefixtures("calendars")

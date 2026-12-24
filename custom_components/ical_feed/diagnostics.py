@@ -22,7 +22,7 @@ async def async_get_config_entry_diagnostics(
     return {
         "data": async_redact_data(entry.data, TO_REDACT),
         "options": dict(entry.options),
-        "feed_url": mask_feed_url(build_feed_url(hass, entry)),
+        "feed_url": mask_feed_url(build_feed_url(hass, entry.data[CONF_SECRET])),
         "calendars": {
             entity_id: state.state if (state := hass.states.get(entity_id)) else None
             for entity_id in entry.options[CONF_CALENDARS]

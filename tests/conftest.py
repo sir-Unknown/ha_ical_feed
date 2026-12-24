@@ -28,13 +28,12 @@ from custom_components.ical_feed.const import (
     CONF_SECRET,
     CONF_SHOW_CALENDAR,
     CONF_SKIP_TENTATIVE,
-    CONF_SLUG,
     DOMAIN,
 )
 
 NOW = datetime(2026, 12, 18, 12, 0, tzinfo=dt_util.UTC)
 SECRET = "Ab3dEf6hIj9kLm2nOp5qRs8tUv1wXy4z-_Ab3dEf6hI"
-FEED_URL = f"/ical/{SECRET}/family.ics"
+FEED_URL = f"/api/ical_feed/{SECRET}/feeds.ics"
 WORK = "calendar.work"
 FAMILY = "calendar.family"
 
@@ -213,7 +212,7 @@ def config_entry() -> MockConfigEntry:
     return MockConfigEntry(
         domain=DOMAIN,
         title="Family, Work",
-        data={CONF_SECRET: SECRET, CONF_SLUG: "family"},
+        data={CONF_SECRET: SECRET},
         options={
             CONF_CALENDARS: [FAMILY, WORK],
             CONF_PAST_DAYS: 7,

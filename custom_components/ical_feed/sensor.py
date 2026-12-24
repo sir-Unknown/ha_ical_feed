@@ -7,11 +7,10 @@ from datetime import datetime
 from homeassistant.components.sensor import RestoreSensor, SensorDeviceClass
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import DOMAIN, signal_feed_requested
+from .const import signal_feed_requested
 from .models import ICalFeedConfigEntry
 
 # The sensor is updated by requests, never polled.
@@ -43,11 +42,9 @@ class LastRequestSensor(RestoreSensor):
         """Describe the sensor of a feed."""
         self._entry_id = entry.entry_id
         self._attr_unique_id = f"{entry.entry_id}_last_request"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry.entry_id)},
-            name=entry.title,
-            entry_type=DeviceEntryType.SERVICE,
-        )
+        # Without a device, the entity is listed under the integration. The feed
+        # title keeps the sensors of several feeds apart.
+        self._attr_translation_placeholders = {"feed": entry.title}
 
     async def async_added_to_hass(self) -> None:
         """Restore the last request and listen for new ones."""
