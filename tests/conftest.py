@@ -55,7 +55,7 @@ class MockCalendar(CalendarEntity):
         self._attr_name = name
         self._attr_unique_id = unique_id
         self.events = events
-        self.error: Exception | None = None
+        self.error: BaseException | None = None
         self.calls = 0
 
     @property

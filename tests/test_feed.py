@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import date, datetime, timedelta
 
 import pytest
@@ -22,6 +23,7 @@ from custom_components.ical_feed.const import (
     CONF_SHOW_CALENDAR,
     CONF_SKIP_TENTATIVE,
 )
+from custom_components.ical_feed.feed import async_collect_feed
 
 from .conftest import FAMILY, FEED_URL, NOW, WORK, MockCalendar, local
 
@@ -410,6 +412,18 @@ async def test_show_calendar_name(
     assert "[Family] Swimming" in summaries
     # Calendars that share an event: the first calendar names it.
     assert "[Family] Planning, Q1; budget" in summaries
+
+
+async def test_cancelled_calendar(
+    hass: HomeAssistant, loaded_entry: MockConfigEntry, work: MockCalendar
+) -> None:
+    """A cancelled calendar stops the feed, and does not count as unavailable."""
+    work.error = asyncio.CancelledError()
+
+    with pytest.raises(asyncio.CancelledError):
+        await async_collect_feed(hass, loaded_entry)
+
+    assert not loaded_entry.runtime_data.unavailable
 
 
 async def test_calendar_without_state(
