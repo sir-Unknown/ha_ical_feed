@@ -414,6 +414,33 @@ async def test_show_calendar_name(
     assert "[Family] Planning, Q1; budget" in summaries
 
 
+async def test_control_characters(
+    hass: HomeAssistant,
+    hass_client_no_auth: ClientSessionGenerator,
+    loaded_entry: MockConfigEntry,
+    work: MockCalendar,
+) -> None:
+    """Invisible characters in pasted text do not make the feed unreadable."""
+    start = local(2026, 12, 21, 7, 0)
+    work.events = [
+        CalendarEvent(
+            start=start,
+            end=local(2026, 12, 21, 8, 0),
+            summary="Din\x00ner\x7f",
+            # Word processors use a vertical tab for a line break.
+            description="Bring:\x0bwine\tand\x1b bread",
+            uid="dinner",
+        )
+    ]
+
+    feed = await _feed(
+        hass, hass_client_no_auth, loaded_entry, **{CONF_CALENDARS: [WORK]}
+    )
+
+    assert _parsed(feed) == [(start, "Dinner")]
+    assert "DESCRIPTION:Bring:\\nwine\tand bread\r\n" in feed
+
+
 async def test_cancelled_calendar(
     hass: HomeAssistant, loaded_entry: MockConfigEntry, work: MockCalendar
 ) -> None:

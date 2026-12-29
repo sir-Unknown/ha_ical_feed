@@ -9,6 +9,7 @@ Requires Home Assistant 2026.12.2 or newer.
 ### What changes for you
 
 - The integration now declares the `python-dateutil` package it needs, so it keeps loading when other packages change.
+- Invisible characters in an event, for example from pasted text, no longer make some calendar apps refuse the whole feed.
 
 ## 0.5.1
 

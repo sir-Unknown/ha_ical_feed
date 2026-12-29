@@ -13,6 +13,18 @@ from .event import Event, format_utc
 REFRESH_INTERVAL = "PT15M"
 # RFC 5545 section 3.1: lines longer than 75 octets must be folded.
 _MAX_LINE_OCTETS = 75
+# RFC 5545 section 3.3.11: how to write a text value. It cannot hold control
+# characters other than a tab, and some apps refuse a feed that has them.
+_TEXT_ESCAPES = str.maketrans(
+    {
+        **dict.fromkeys(map(chr, (*range(0x20), 0x7F))),
+        "\t": "\t",
+        **dict.fromkeys("\n\r\v\f", "\\n"),
+        "\\": "\\\\",
+        ";": "\\;",
+        ",": "\\,",
+    }
+)
 
 
 @dataclass(slots=True, frozen=True)
@@ -169,14 +181,7 @@ def _format_offset(offset: timedelta) -> str:
 
 def _escape(text: str) -> str:
     """Escape a text value according to RFC 5545."""
-    return (
-        text.replace("\\", "\\\\")
-        .replace(";", "\\;")
-        .replace(",", "\\,")
-        .replace("\r\n", "\\n")
-        .replace("\r", "\\n")
-        .replace("\n", "\\n")
-    )
+    return text.replace("\r\n", "\n").translate(_TEXT_ESCAPES)
 
 
 def _fold(line: str) -> str:
