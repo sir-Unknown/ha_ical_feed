@@ -12,5 +12,5 @@
   "loggers": ["custom_components.ical_feed"],
   "quality_scale": "custom",
   "requirements": ["python-dateutil>=2.9.0"],
-  "version": "0.5.2"
+  "version": "0.5.3"
 }

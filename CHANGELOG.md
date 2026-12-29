@@ -2,6 +2,15 @@
 
 The release notes of each version. Home Assistant shows them in the update of the integration, under **Settings → Updates**.
 
+## 0.5.3
+
+Requires Home Assistant 2026.12.2 or newer.
+
+### What changes for you
+
+- A calendar app that keeps polling the link of a disabled feed no longer counts toward an IP ban, and the link with its secret no longer shows in the log. The link answers that the feed is unavailable until you enable it again.
+- The secret of a feed link no longer shows in the log of Home Assistant, also not with debug logging on. You can share a debug log without giving away your feeds.
+
 ## 0.5.2
 
 Requires Home Assistant 2026.12.2 or newer.
