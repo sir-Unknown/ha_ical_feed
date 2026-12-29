@@ -113,7 +113,7 @@ Your calendars in Home Assistant stay as they are.
 
 ## Something not working?
 
-- **Open the link in a browser.** `404` means a wrong link, `410` means the link was replaced or the feed deleted.
+- **Open the link in a browser.** `404` means a wrong link, `410` means the link was replaced or the feed deleted, `503` means the feed is disabled or failed to load.
 - **A calendar is missing?** Home Assistant shows a repair under **Settings → System → Repairs**.
 - **Still stuck?** Download the diagnostics of the feed and [open an issue](https://github.com/sir-Unknown/ha_ical_feed/issues).
 
@@ -219,7 +219,7 @@ Je kalenders in Home Assistant blijven zoals ze zijn.
 
 ## Werkt iets niet?
 
-- **Open de link in een browser.** `404` betekent een verkeerde link, `410` dat de link is vervangen of de feed verwijderd.
+- **Open de link in een browser.** `404` betekent een verkeerde link, `410` dat de link is vervangen of de feed verwijderd, `503` dat de feed is uitgeschakeld of niet kon laden.
 - **Ontbreekt een kalender?** Home Assistant toont een reparatie onder **Instellingen → Systeem → Reparaties**.
 - **Kom je er niet uit?** Download de diagnostiek van de feed en [meld een probleem](https://github.com/sir-Unknown/ha_ical_feed/issues).
 

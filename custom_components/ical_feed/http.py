@@ -10,6 +10,7 @@ from time import monotonic
 
 from aiohttp import hdrs, web
 from homeassistant.components.http.ban import process_wrong_login
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.http import (
@@ -57,6 +58,9 @@ class ICalFeedView(HomeAssistantView):
             # Guessing secrets counts toward the IP ban of Home Assistant.
             await process_wrong_login(request)
             raise web.HTTPNotFound
+        if entry.state is not ConfigEntryState.LOADED:
+            # A disabled or failed feed keeps its link; this is no wrong login.
+            raise web.HTTPServiceUnavailable
 
         data = entry.runtime_data
         data.last_request = dt_util.utcnow()
@@ -100,10 +104,10 @@ class ICalFeedView(HomeAssistantView):
 
 
 def _find_entry(hass: HomeAssistant, secret: str) -> ICalFeedConfigEntry | None:
-    """Return the loaded feed that uses the secret."""
+    """Return the feed that uses the secret, loaded or not."""
     secret_bytes = secret.encode()
     entry: ICalFeedConfigEntry
-    for entry in hass.config_entries.async_loaded_entries(DOMAIN):
+    for entry in hass.config_entries.async_entries(DOMAIN, include_ignore=False):
         # Bytes, since `compare_digest` rejects non-ASCII strings.
         if secrets.compare_digest(entry.data[CONF_SECRET].encode(), secret_bytes):
             return entry

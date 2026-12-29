@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.components.calendar import CalendarEvent
+from homeassistant.config_entries import ConfigEntryDisabler
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
@@ -247,18 +248,28 @@ async def test_compressed(hass_client_no_auth: ClientSessionGenerator) -> None:
     assert await response.text() == EXPECTED_FEED
 
 
+@pytest.mark.parametrize("disable", [False, True])
 async def test_feed_unloaded(
     hass: HomeAssistant,
     hass_client_no_auth: ClientSessionGenerator,
     loaded_entry: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
+    disable: bool,
 ) -> None:
-    """A disabled feed is not served."""
-    await hass.config_entries.async_unload(loaded_entry.entry_id)
+    """A feed that is not loaded answers 503, without counting a wrong login."""
+    if disable:
+        await hass.config_entries.async_set_disabled_by(
+            loaded_entry.entry_id, ConfigEntryDisabler.USER
+        )
+    else:
+        await hass.config_entries.async_unload(loaded_entry.entry_id)
+    await hass.async_block_till_done()
     client = await hass_client_no_auth()
 
     response = await client.get(FEED_URL)
 
-    assert response.status == HTTPStatus.NOT_FOUND
+    assert response.status == HTTPStatus.SERVICE_UNAVAILABLE
+    assert "invalid authentication" not in caplog.text
 
 
 @pytest.mark.parametrize(
