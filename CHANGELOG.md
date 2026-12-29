@@ -2,6 +2,14 @@
 
 The release notes of each version. Home Assistant shows them in the update of the integration, under **Settings → Updates**.
 
+## 0.5.2
+
+Requires Home Assistant 2026.12.2 or newer.
+
+### What changes for you
+
+- The integration now declares the `python-dateutil` package it needs, so it keeps loading when other packages change.
+
 ## 0.5.1
 
 Requires Home Assistant 2026.12.2 or newer.
