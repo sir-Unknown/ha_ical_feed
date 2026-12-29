@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Generator
 from datetime import date, datetime, timedelta
 
 import pytest
@@ -19,6 +20,7 @@ from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry, MockPlatform, mock_platform
 
+from custom_components.ical_feed import log_filter
 from custom_components.ical_feed.const import (
     CONF_CALENDARS,
     CONF_EVENT_TYPES,
@@ -85,6 +87,17 @@ async def frozen_time(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> No
     freezer.move_to(NOW)
     # The access log cannot read the UTC offset of the frozen clock.
     logging.getLogger("aiohttp.access").setLevel(logging.WARNING)
+
+
+@pytest.fixture(autouse=True)
+def fresh_log_filter(monkeypatch: pytest.MonkeyPatch) -> Generator[None]:
+    """Start every test without secrets to redact from the logs."""
+    secret_filter = log_filter.SecretRedactingFilter()
+    monkeypatch.setattr(log_filter, "_FILTER", secret_filter)
+    yield
+    # Some handlers of pytest outlive the test.
+    for handler in logging.getLogger().handlers:
+        handler.removeFilter(secret_filter)
 
 
 @pytest.fixture

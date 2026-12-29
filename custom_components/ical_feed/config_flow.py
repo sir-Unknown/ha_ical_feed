@@ -45,6 +45,7 @@ from .const import (
     MAX_DAYS,
     EventTypes,
 )
+from .log_filter import async_redact_secret, async_unredact_secret
 from .store import DATA_RETIRED_SECRETS
 from .util import build_feed_url, build_webcal_url, generate_secret
 
@@ -182,11 +183,16 @@ class ICalFeedConfigFlow(ConfigFlow, domain=DOMAIN):
         """Replace the secret, so the old feed URL stops working."""
         entry = self._get_reconfigure_entry()
         if user_input is not None:
+            old_secret = entry.data[CONF_SECRET]
+            new_secret = generate_secret()
+            # A disabled feed is not set up again, so redact its new secret here.
+            async_unredact_secret(old_secret)
+            async_redact_secret(new_secret)
             # A disabled feed may be the only one, with nothing set up.
             if retired := self.hass.data.get(DATA_RETIRED_SECRETS):
-                retired.async_retire(entry.data[CONF_SECRET])
+                retired.async_retire(old_secret)
             return self.async_update_reload_and_abort(
-                entry, data_updates={CONF_SECRET: generate_secret()}
+                entry, data_updates={CONF_SECRET: new_secret}
             )
         return self.async_show_form(
             step_id="reconfigure",

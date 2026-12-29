@@ -29,6 +29,7 @@ from .const import (
     EventTypes,
 )
 from .http import ICalFeedView
+from .log_filter import async_redact_secret, async_unredact_secret
 from .models import ICalFeedConfigEntry, ICalFeedData
 from .store import DATA_RETIRED_SECRETS, RetiredSecrets
 
@@ -43,12 +44,17 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     retired = RetiredSecrets(hass)
     await retired.async_load()
     hass.data[DATA_RETIRED_SECRETS] = retired
+    # Disabled feeds are never set up, but their links still open them.
+    for entry in hass.config_entries.async_entries(DOMAIN, include_ignore=False):
+        async_redact_secret(entry.data[CONF_SECRET])
     hass.http.register_view(ICalFeedView(hass, retired))
     return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ICalFeedConfigEntry) -> None:
     """Set up an iCal feed."""
+    # Feeds added after the integration was set up.
+    async_redact_secret(entry.data[CONF_SECRET])
     entry.runtime_data = ICalFeedData()
 
     @callback
@@ -84,9 +90,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: ICalFeedConfigEntry) ->
 
 async def async_remove_entry(hass: HomeAssistant, entry: ICalFeedConfigEntry) -> None:
     """Recognize the link of a deleted feed."""
+    secret = entry.data[CONF_SECRET]
+    async_unredact_secret(secret)
     # Without loaded feeds, the integration itself may not be set up.
     if retired := hass.data.get(DATA_RETIRED_SECRETS):
-        retired.async_retire(entry.data[CONF_SECRET])
+        retired.async_retire(secret)
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: ICalFeedConfigEntry) -> None:
