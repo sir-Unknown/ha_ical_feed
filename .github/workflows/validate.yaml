@@ -16,11 +16,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  hacs:
-    name: Marketplace (HACS action)
+  marketplace:
+    name: Marketplace
     runs-on: ubuntu-latest
     steps:
-      - uses: hacs/action@22.5.0
+      - name: Marketplace validation
+        uses: hacs/action@22.5.0
         with:
           category: integration
 
