@@ -4,27 +4,34 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta, tzinfo
 
-from homeassistant.util import dt as dt_util
-from homeassistant.util.color import COLORS, rgb_hex_to_rgb_list
-
+from .colors import css_color
 from .event import Event, format_utc
 
 # How often calendar apps should check the feed for changes.
 REFRESH_INTERVAL = "PT15M"
 # RFC 5545 section 3.1: lines longer than 75 octets must be folded.
 _MAX_LINE_OCTETS = 75
-# RFC 7986 COLOR takes a CSS color name; HA adds one of its own.
-_CSS_COLORS = {name: rgb for name, rgb in COLORS.items() if name != "homeassistant"}
+
+
+@dataclass(slots=True, frozen=True)
+class _Zone:
+    """A time zone and the name it has in the feed."""
+
+    name: str
+    info: tzinfo
 
 
 @dataclass(slots=True)
 class FeedDocument:
     """The events of a feed, ready to be written as iCal."""
 
+    # Names the program that made the feed, like `-//Company//Product//EN`.
+    product_id: str
     title: str
-    time_zone: str
+    time_zone: tzinfo
+    time_zone_name: str
     color: str | None
     events: list[Event]
     window: tuple[datetime, datetime]
@@ -34,45 +41,31 @@ class FeedDocument:
         lines = [
             "BEGIN:VCALENDAR",
             "VERSION:2.0",
-            "PRODID:-//Home Assistant//iCal feed//EN",
+            f"PRODID:{self.product_id}",
             "CALSCALE:GREGORIAN",
             f"X-WR-CALNAME:{_escape(self.title)}",
             # Single times are in UTC; this tells apps where the calendar lives.
-            f"X-WR-TIMEZONE:{self.time_zone}",
+            f"X-WR-TIMEZONE:{self.time_zone_name}",
             f"REFRESH-INTERVAL;VALUE=DURATION:{REFRESH_INTERVAL}",
             f"X-PUBLISHED-TTL:{REFRESH_INTERVAL}",
         ]
         if self.color:
-            lines.append(f"COLOR:{_css_color(self.color)}")
+            lines.append(f"COLOR:{css_color(self.color)}")
             lines.append(f"X-APPLE-CALENDAR-COLOR:{self.color}")
-        local_series = self.time_zone != "UTC" and any(
+        zone: _Zone | None = None
+        if self.time_zone_name != "UTC" and any(
             event.rrule and isinstance(event.start, datetime) for event in self.events
-        )
-        if local_series:
-            start, end = self.window
-            lines.extend(_vtimezone(self.time_zone, start - timedelta(days=1), end))
-
-        zone = self.time_zone if local_series else None
+        ):
+            zone = _Zone(self.time_zone_name, self.time_zone)
+            start, end = (moment.astimezone(zone.info) for moment in self.window)
+            lines.extend(_vtimezone(zone, start - timedelta(days=1), end))
         for event in self.events:
             lines.extend(_format_event(event, stamp, zone))
         lines.append("END:VCALENDAR")
         return "".join(f"{_fold(line)}\r\n" for line in lines)
 
 
-def _css_color(hex_color: str) -> str:
-    """Return the CSS color name closest to a hex color."""
-    red, green, blue = rgb_hex_to_rgb_list(hex_color.removeprefix("#"))
-    return min(
-        _CSS_COLORS,
-        key=lambda name: (
-            (_CSS_COLORS[name].r - red) ** 2
-            + (_CSS_COLORS[name].g - green) ** 2
-            + (_CSS_COLORS[name].b - blue) ** 2
-        ),
-    )
-
-
-def _format_event(event: Event, stamp: datetime, time_zone: str | None) -> list[str]:
+def _format_event(event: Event, stamp: datetime, time_zone: _Zone | None) -> list[str]:
     """Translate an event into RFC 5545 lines.
 
     Series and the occurrences that replace one of their times use the local
@@ -99,29 +92,27 @@ def _format_event(event: Event, stamp: datetime, time_zone: str | None) -> list[
     if event.status:
         lines.append(f"STATUS:{event.status}")
     if event.color:
-        lines.append(f"COLOR:{_css_color(event.color)}")
+        lines.append(f"COLOR:{css_color(event.color)}")
     lines.append("END:VEVENT")
     return lines
 
 
-def _format_time(name: str, value: date | datetime, time_zone: str | None) -> str:
+def _format_time(name: str, value: date | datetime, time_zone: _Zone | None) -> str:
     """Format a time of an event, in UTC unless a time zone is given."""
     if not isinstance(value, datetime):
         return f"{name};VALUE=DATE:{value.strftime('%Y%m%d')}"
     if time_zone is None:
         return f"{name}:{format_utc(value)}"
-    local = dt_util.as_local(value).strftime("%Y%m%dT%H%M%S")
-    return f"{name};TZID={time_zone}:{local}"
+    local = value.astimezone(time_zone.info).strftime("%Y%m%dT%H%M%S")
+    return f"{name};TZID={time_zone.name}:{local}"
 
 
-def _vtimezone(name: str, start: datetime, end: datetime) -> list[str]:
+def _vtimezone(zone: _Zone, start: datetime, end: datetime) -> list[str]:
     """Describe the UTC offsets of a time zone between two moments.
 
     Each offset change in the window is listed, so no rules are needed.
     """
-    zone = start.tzinfo
-    assert zone is not None
-    lines = ["BEGIN:VTIMEZONE", f"TZID:{name}"]
+    lines = ["BEGIN:VTIMEZONE", f"TZID:{zone.name}"]
     previous = start
     lines.extend(_vtimezone_part(start, start))
     moment = start
@@ -138,7 +129,7 @@ def _vtimezone(name: str, start: datetime, end: datetime) -> list[str]:
 
 def _offset_change(before: datetime, after: datetime) -> datetime:
     """Return the first moment with the offset of `after`, to the second."""
-    low, high = before.astimezone(dt_util.UTC), after.astimezone(dt_util.UTC)
+    low, high = before.astimezone(UTC), after.astimezone(UTC)
     zone = before.tzinfo
     while high - low > timedelta(seconds=1):
         middle = low + (high - low) / 2
@@ -157,7 +148,7 @@ def _vtimezone_part(moment: datetime, before: datetime) -> Iterable[str]:
     assert offset_to is not None
     kind = "DAYLIGHT" if moment.dst() else "STANDARD"
     # DTSTART is the local time just before the change.
-    local_start = (moment.astimezone(dt_util.UTC) + offset_from).replace(tzinfo=None)
+    local_start = (moment.astimezone(UTC) + offset_from).replace(tzinfo=None)
     return [
         f"BEGIN:{kind}",
         f"DTSTART:{local_start.strftime('%Y%m%dT%H%M%S')}",

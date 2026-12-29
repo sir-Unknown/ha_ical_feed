@@ -28,7 +28,7 @@ def combine_series(events: list[Event], time_zone: tzinfo) -> list[Event]:
             single.append(_without_rule(event))
 
     for (_, series_uid, rule), occurrences in groups.items():
-        occurrences.sort(key=lambda event: sort_key(event.start))
+        occurrences.sort(key=lambda event: sort_key(event.start, time_zone))
         if (series := _series(series_uid, rule, occurrences, time_zone)) is None:
             single.extend(_without_rule(occurrence) for occurrence in occurrences)
             continue
@@ -97,7 +97,11 @@ def _series(
         status=first.status,
         rrule=f"{rule};UNTIL={until}",
         # Times after the last covered occurrence fall outside the rule.
-        exdates=[slot for slot in exdates if sort_key(slot) < sort_key(last)],
+        exdates=[
+            slot
+            for slot in exdates
+            if sort_key(slot, time_zone) < sort_key(last, time_zone)
+        ],
     )
     covered_ids = {id(event) for event in covered}
     return master, [event for event in occurrences if id(event) not in covered_ids]

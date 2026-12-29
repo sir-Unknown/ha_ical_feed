@@ -26,12 +26,12 @@ from .const import (
     CONF_SKIP_TENTATIVE,
     EventTypes,
 )
-from .event import Event, sort_key
+from .ical_writer import Event, FeedDocument, combine_series, sort_key
 from .models import ICalFeedConfigEntry
-from .render import FeedDocument
-from .series import combine_series
 
 _LOGGER = logging.getLogger(__name__)
+
+PRODUCT_ID = "-//Home Assistant//iCal feed//EN"
 
 
 async def async_collect_feed(
@@ -88,8 +88,9 @@ async def async_collect_feed(
             if _included(event, options[CONF_EVENT_TYPES], options[CONF_SKIP_TENTATIVE])
         )
 
-    events = combine_series(events, dt_util.get_default_time_zone())
-    events.sort(key=lambda event: sort_key(event.start))
+    time_zone = dt_util.get_default_time_zone()
+    events = combine_series(events, time_zone)
+    events.sort(key=lambda event: sort_key(event.start, time_zone))
 
     # Calendars can share an event; a feed may hold each one only once.
     seen: set[tuple[str, date | datetime | None]] = set()
@@ -101,8 +102,10 @@ async def async_collect_feed(
 
     _LOGGER.debug("Feed %s has %s events", entry.title, len(unique))
     return FeedDocument(
+        product_id=PRODUCT_ID,
         title=entry.title,
-        time_zone=hass.config.time_zone,
+        time_zone=time_zone,
+        time_zone_name=hass.config.time_zone,
         color=next(iter(colors.values()), None),
         events=unique,
         window=(start, end),

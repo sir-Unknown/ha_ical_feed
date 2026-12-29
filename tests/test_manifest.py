@@ -1,10 +1,12 @@
-"""Tests that the manifest declares every package the integration imports."""
+"""Tests for what the integration and its iCal package depend on."""
 
 from __future__ import annotations
 
 import ast
 import json
 import re
+import shutil
+import subprocess
 import sys
 from importlib.metadata import packages_distributions, requires
 from pathlib import Path
@@ -22,7 +24,7 @@ def _distribution_name(requirement: str) -> str:
 def _imported_modules() -> dict[str, set[str]]:
     """Return the top-level modules the integration imports, per file."""
     imports: dict[str, set[str]] = {}
-    for path in sorted(INTEGRATION.glob("*.py")):
+    for path in sorted(INTEGRATION.rglob("*.py")):
         tree = ast.parse(path.read_text())
         # Imports under TYPE_CHECKING never run, so they need no package.
         skipped = {
@@ -41,8 +43,29 @@ def _imported_modules() -> dict[str, set[str]]:
             else:
                 continue
             for name in names:
-                imports.setdefault(name.split(".")[0], set()).add(path.name)
+                imports.setdefault(name.split(".")[0], set()).add(
+                    str(path.relative_to(INTEGRATION))
+                )
     return imports
+
+
+def test_ical_writer_stands_alone(tmp_path: Path) -> None:
+    """The iCal package works without Home Assistant and the integration."""
+    shutil.copytree(INTEGRATION / "ical_writer", tmp_path / "ical_writer")
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import sys, ical_writer; print('homeassistant' in sys.modules)",
+        ],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.stdout.strip() == "False", result.stderr
 
 
 def test_imports_are_declared() -> None:

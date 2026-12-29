@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import date, datetime, time, timedelta
-
-from homeassistant.util import dt as dt_util
+from datetime import UTC, date, datetime, time, timedelta, tzinfo
 
 
 @dataclass(slots=True)
@@ -32,7 +30,9 @@ class Event:
     @property
     def duration(self) -> timedelta:
         """Return the length of the event."""
-        return sort_key(self.end) - sort_key(self.start)
+        if isinstance(self.start, datetime) and isinstance(self.end, datetime):
+            return self.end - self.start
+        return timedelta(days=self.end.toordinal() - self.start.toordinal())
 
     def same_details(self, other: Event) -> bool:
         """Return whether two events only differ in their time."""
@@ -45,13 +45,13 @@ class Event:
         )
 
 
-def sort_key(value: date | datetime) -> datetime:
-    """Return a sortable time for dates and datetimes."""
+def sort_key(value: date | datetime, time_zone: tzinfo) -> datetime:
+    """Return a sortable time; a date starts at midnight in the time zone."""
     if isinstance(value, datetime):
         return value
-    return datetime.combine(value, time(), dt_util.get_default_time_zone())
+    return datetime.combine(value, time(), time_zone)
 
 
 def format_utc(value: datetime) -> str:
     """Format a datetime as an RFC 5545 UTC time."""
-    return dt_util.as_utc(value).strftime("%Y%m%dT%H%M%SZ")
+    return value.astimezone(UTC).strftime("%Y%m%dT%H%M%SZ")
