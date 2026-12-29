@@ -14,11 +14,15 @@ rules:
   docs-actions:
     status: exempt
     comment: The integration does not register actions.
+  docs-conditions:
+    status: exempt
+    comment: The integration does not provide conditions.
   docs-high-level-description: done
   docs-installation-instructions: done
-  docs-removal-instructions:
-    status: todo
-    comment: The README only describes the integration; removal is not documented.
+  docs-removal-instructions: done
+  docs-triggers:
+    status: exempt
+    comment: The integration does not provide triggers.
   entity-event-setup: done
   entity-unique-id: done
   has-entity-name: done
@@ -88,7 +92,9 @@ rules:
   entity-translations: done
   exception-translations:
     status: exempt
-    comment: The integration does not raise user-facing exceptions.
+    comment: >-
+      The integration raises no Home Assistant errors. Calendar apps get an HTTP
+      status, and forms show translated errors.
   icon-translations: done
   reconfiguration-flow: done
   repair-issues: done
@@ -97,7 +103,9 @@ rules:
     comment: The integration does not create devices.
 
   # Platinum
-  async-dependency: done
+  async-dependency:
+    status: exempt
+    comment: The only dependency, python-dateutil, calculates dates and does no I/O.
   inject-websession:
     status: exempt
     comment: The integration makes no HTTP requests.
