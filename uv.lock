@@ -1426,16 +1426,15 @@ wheels = [
 
 [[package]]
 name = "ical"
-version = "14.4.0"
+version = "16.0.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "pydantic" },
-    { name = "python-dateutil" },
     { name = "tzdata" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/b4/89/e97aa67ee5b83e2e9b255085932af8ad0f5eb149f707fc075c037850eeba/ical-14.4.0.tar.gz", hash = "sha256:8581867581b258411d6fee1b3a42158aef72e3c765ab08f120936148c3b267df", size = 157198, upload-time = "2026-12-13T17:28:18.272Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/cf/d4/fc00033053e327608f438114093b3a445e20d460cde8a88235f000f8fd66/ical-16.0.0.tar.gz", hash = "sha256:f209f0f9315cbc13254788c48921bc1578327741786eade5ed9d7afe1bcb7eb1", size = 296109, upload-time = "2026-12-27T10:02:21.726Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/f0/03/b9cc8ccca63086e477f09fda6bd96e1bf43a271681c572939b9a228f8c99/ical-14.4.0-py3-none-any.whl", hash = "sha256:b03a142876021de9a3f0f0b78259130d107c273031900649611077d4e489da50", size = 122142, upload-time = "2026-12-13T17:28:16.869Z" },
+    { url = "https://files.pythonhosted.org/packages/a0/a4/6735a3c55c4d30f47b42d8647e7c169ddfdedbb65c4f10151201954195ae/ical-16.0.0-py3-none-any.whl", hash = "sha256:802f48ea6fec3739ab79982822b5df2eb4e4e8846c61843a7ae243515e0d079c", size = 192298, upload-time = "2026-12-27T10:02:20.352Z" },
 ]
 
 [[package]]
